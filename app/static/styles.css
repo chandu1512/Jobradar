@@ -101,7 +101,13 @@ button:focus-visible, a:focus-visible, summary:focus-visible, input:focus-visibl
 
 /* Workspace & Sidebar */
 .workspace { display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: 28px; align-items: start; }
-.sidebar { position: sticky; top: 88px; max-height: calc(100dvh - 104px); overflow-y: auto; padding-bottom: 12px; }
+.sidebar {
+  position: sticky; top: 88px; max-height: calc(100dvh - 104px); overflow-y: auto; padding-bottom: 12px;
+  scrollbar-width: thin; scrollbar-color: #d6d2c8 transparent;
+}
+.sidebar::-webkit-scrollbar { width: 6px; }
+.sidebar::-webkit-scrollbar-thumb { background: #d6d2c8; border-radius: 99px; }
+.sidebar::-webkit-scrollbar-track { background: transparent; }
 .filter-panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); }
 .filter-panel summary { display: none; list-style: none; }
 .filter-panel summary::-webkit-details-marker { display: none; }

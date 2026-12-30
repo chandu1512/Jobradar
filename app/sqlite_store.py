@@ -803,10 +803,10 @@ def stats(db_path: Path | str | None = None) -> dict[str, Any]:
             "SELECT count(*) AS n FROM jobs WHERE is_active = 1 AND is_us = 1"
         ).fetchone()['n']
         new_last_24h = conn.execute(
-            "SELECT count(*) AS n FROM jobs WHERE is_active = 1 AND first_seen > ?", (cutoff_24h,)
+            "SELECT count(*) AS n FROM jobs WHERE is_active = 1 AND is_us = 1 AND first_seen > ?", (cutoff_24h,)
         ).fetchone()['n']
         live_new_24h = conn.execute(
-            "SELECT count(*) AS n FROM jobs WHERE discovered_live = 1 AND first_seen > ?", (cutoff_24h,)
+            "SELECT count(*) AS n FROM jobs WHERE discovered_live = 1 AND is_us = 1 AND first_seen > ?", (cutoff_24h,)
         ).fetchone()['n']
         salary_disclosed = conn.execute(
             "SELECT count(*) AS n FROM jobs WHERE is_active = 1 AND is_us = 1 AND has_salary = 1"

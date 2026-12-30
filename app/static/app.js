@@ -10,6 +10,7 @@ let categoryLabels = {};
 let jobsById = new Map();
 let evalsCache = null;
 let statsCache = null;
+let statesCache = null;
 let activeTab = "jobs";
 let lastTriggerEl = null;
 let toastTimer = null;
@@ -582,7 +583,8 @@ async function renderCoverageTab() {
 
   renderBarChart($("#ats-chart"), s.ats_breakdown || [], "ats", "us_jobs", " jobs");
   try {
-    const stateRows = await getJson("/states?hours=168&us=true");
+    const stateRows = statesCache || (await getJson("/states?hours=168&us=true"));
+    statesCache = stateRows;
     renderBarChart($("#states-chart"), stateRows.slice(0, 12), "state", "n", "", true);
   } catch {
     $("#states-chart").innerHTML = '<p class="muted-note">State counts unavailable.</p>';
@@ -668,6 +670,7 @@ async function categories() {
 async function loadStates() {
   const hours = form.elements.hours.value || "168";
   const rows = await getJson(`/states?hours=${Math.max(168, Number(hours))}&us=true`);
+  if (Math.max(168, Number(hours)) === 168) statesCache = rows;
   const sel = form.elements.state;
   const current = sel.value;
   sel.length = 1;
