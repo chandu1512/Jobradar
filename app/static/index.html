@@ -10,8 +10,8 @@
     />
     <title>JobRadar · Fresh US Jobs &amp; Direct Career Links</title>
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23b34b27'/%3E%3Ccircle cx='16' cy='16' r='10' fill='none' stroke='%23fff' stroke-opacity='.55' stroke-width='1.5'/%3E%3Ccircle cx='16' cy='16' r='5.5' fill='none' stroke='%23fff' stroke-opacity='.7' stroke-width='1.5'/%3E%3Ccircle cx='16' cy='16' r='2.5' fill='%23fff'/%3E%3C/svg%3E" />
-    <link rel="stylesheet" href="/static/styles.css?v=8" />
-    <script src="/static/app.js?v=9" defer></script>
+    <link rel="stylesheet" href="/static/styles.css?v=10" />
+    <script src="/static/app.js?v=10" defer></script>
   </head>
   <body>
     <a class="skip-link" href="#results">Skip to jobs</a>
@@ -122,20 +122,27 @@
                       </select>
                     </div>
                     <div class="field">
-                      <label for="hours">Discovered within</label>
+                      <label for="date_field">Filter date by</label>
+                      <select id="date_field" name="date_field">
+                        <option value="posted" selected>Employer posted date</option>
+                        <option value="discovered">Discovered by JobRadar</option>
+                      </select>
+                    </div>
+                    <div class="field">
+                      <label for="hours">Time window</label>
                       <select id="hours" name="hours">
-                        <option value="1">Last hour</option>
-                        <option value="24" selected>Last 24 hours</option>
-                        <option value="168">Last 7 days</option>
+                        <option value="24">Last 24 hours</option>
+                        <option value="168" selected>Last 7 days</option>
                         <option value="720">Last 30 days</option>
                         <option value="2160">Last 90 days</option>
+                        <option value="8760">Last 12 months</option>
                       </select>
                     </div>
                     <div class="field">
                       <label for="sort">Sort order</label>
                       <select id="sort" name="sort">
+                        <option value="newest_posted" selected>Newest posted</option>
                         <option value="newest_discovered">Newest discovered</option>
-                        <option value="newest_posted">Newest posted</option>
                         <option value="highest_pay">Highest disclosed pay</option>
                       </select>
                     </div>
@@ -165,13 +172,14 @@
                     <div class="field">
                       <label for="min_comp">Pay floor (max offered, USD)</label>
                       <div class="inline-pair">
-                        <input type="number" min="0" step="any" name="min_comp" id="min_comp" placeholder="e.g. 70000" />
+                        <input type="number" min="0" step="any" name="min_comp" id="min_comp" placeholder="e.g. 120000" />
                         <select name="comp_interval" id="comp_interval" aria-label="Pay period">
                           <option value="year">/ year</option>
                           <option value="hour">/ hour</option>
                         </select>
                       </div>
-                      <small>Unknown currency/period stays visible for review.</small>
+                      <label class="check-row" style="margin-top:4px"><input type="checkbox" name="keep_unknown_pay" id="keep_unknown_pay" /> <span>Include unstated pay</span></label>
+                      <small>Off by default so pay floors only show verified disclosed salaries.</small>
                     </div>
                   </div>
 
@@ -251,7 +259,7 @@
 
             <div class="results-meta">
               <span id="result-count" role="status">Finding opportunities…</span>
-              <span class="us-label">US opportunities · <span id="stat-new-inline">—</span> in 24h</span>
+              <span class="us-label">US posted: <strong id="stat-posted-24h">—</strong> (24h) · <strong id="stat-posted-7d">—</strong> (7d)</span>
             </div>
 
             <p class="coverage-notice" id="coverage" role="status" hidden></p>

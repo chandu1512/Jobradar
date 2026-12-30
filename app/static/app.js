@@ -99,13 +99,16 @@ function params() {
   const fd = new FormData(form);
   const p = new URLSearchParams();
   for (const k of [
-    "q", "company", "category", "level", "state", "hours", "sort",
+    "q", "company", "category", "level", "state", "date_field", "hours", "sort",
     "sponsorship", "requirement", "applied", "min_comp", "comp_interval", "available_from",
   ]) {
     const v = fd.get(k);
     if (v) p.set(k, String(v));
   }
-  for (const key of ["remote", "salary_disclosed", "opt_mentioned", "sponsor_history_only", "reactivated_only"]) {
+  for (const key of [
+    "remote", "salary_disclosed", "opt_mentioned", "keep_unknown_pay",
+    "sponsor_history_only", "reactivated_only",
+  ]) {
     if (fd.get(key)) p.set(key, "true");
   }
   return p;
@@ -114,12 +117,15 @@ function params() {
 function restoreFromUrl() {
   const urlParams = new URLSearchParams(location.search);
   for (const k of [
-    "q", "company", "category", "level", "state", "hours", "sort",
+    "q", "company", "category", "level", "state", "date_field", "hours", "sort",
     "sponsorship", "requirement", "applied", "min_comp", "comp_interval", "available_from",
   ]) {
     if (urlParams.has(k) && form.elements[k]) form.elements[k].value = urlParams.get(k);
   }
-  for (const key of ["remote", "salary_disclosed", "opt_mentioned", "sponsor_history_only", "reactivated_only"]) {
+  for (const key of [
+    "remote", "salary_disclosed", "opt_mentioned", "keep_unknown_pay",
+    "sponsor_history_only", "reactivated_only",
+  ]) {
     if (form.elements[key]) form.elements[key].checked = urlParams.get(key) === "true";
   }
   const tab = urlParams.get("tab");
@@ -128,8 +134,9 @@ function restoreFromUrl() {
 
 function syncUrl() {
   const p = params();
-  if (p.get("hours") === "24") p.delete("hours");
-  if (p.get("sort") === "newest_discovered") p.delete("sort");
+  if (p.get("date_field") === "posted") p.delete("date_field");
+  if (p.get("hours") === "168") p.delete("hours");
+  if (p.get("sort") === "newest_posted") p.delete("sort");
   if (p.get("comp_interval") === "year" && !p.get("min_comp")) p.delete("comp_interval");
   if (p.get("applied") === "all") p.delete("applied");
   if (activeTab !== "jobs") p.set("tab", activeTab);
@@ -168,16 +175,17 @@ function renderActivePills() {
   const p = params();
   const labels = {
     q: "Search", company: "Company", category: "Category", level: "Level",
-    state: "State", hours: "Window", sort: "Sort", sponsorship: "Visa",
-    requirement: "Req", applied: "Applied", min_comp: "Min pay",
+    state: "State", date_field: "Date", hours: "Window", sort: "Sort", sponsorship: "Visa",
+    requirement: "Req", applied: "Applied", min_comp: "Min pay", keep_unknown_pay: "Incl. unstated pay",
     available_from: "Start ≥", remote: "Remote", salary_disclosed: "Salary disclosed",
     opt_mentioned: "OPT/CPT", sponsor_history_only: "Sponsor history", reactivated_only: "Reactivated",
   };
   const pills = [];
   for (const [k, v] of p.entries()) {
     if (k === "comp_interval") continue;
-    if (k === "hours" && v === "24") continue;
-    if (k === "sort" && v === "newest_discovered") continue;
+    if (k === "date_field" && v === "posted") continue;
+    if (k === "hours" && v === "168") continue;
+    if (k === "sort" && v === "newest_posted") continue;
     if (k === "applied" && v === "all") continue;
     const text = v === "true" ? labels[k] : `${labels[k] || k}: ${k === "category" ? (categoryLabels[v] || v) : v}`;
     pills.push({ k, text });
@@ -191,7 +199,10 @@ function renderActivePills() {
         const el = form.elements[k];
         if (!el) return;
         if (el.type === "checkbox") el.checked = false;
-        else el.value = k === "hours" ? "24" : k === "sort" ? "newest_discovered" : k === "applied" ? "all" : "";
+        else {
+          el.value =
+            k === "date_field" ? "posted" : k === "hours" ? "168" : k === "sort" ? "newest_posted" : k === "applied" ? "all" : "";
+        }
         load(true);
       };
       return span;
@@ -203,8 +214,9 @@ function syncFilters() {
   const p = params();
   const count = [...p].filter(([k, v]) => {
     if (k === "comp_interval") return false;
-    if (k === "hours" && v === "24") return false;
-    if (k === "sort" && v === "newest_discovered") return false;
+    if (k === "date_field" && v === "posted") return false;
+    if (k === "hours" && v === "168") return false;
+    if (k === "sort" && v === "newest_posted") return false;
     if (k === "applied" && v === "all") return false;
     return true;
   }).length;
@@ -232,6 +244,10 @@ function row(j, fresh) {
   const visa = visaBadge(j.sponsorship?.status);
   const reqCount = (j.requirements?.findings || []).length;
   const history = j.sponsor_history || [];
+  const postedDays = j.posted_at ? (Date.now() - new Date(j.posted_at)) / 86400000 : null;
+  const isFreshPost = postedDays !== null && postedDays <= 3;
+  const isOlderPost = postedDays !== null && postedDays > 30 && postedDays <= 365;
+  const isStalePost = postedDays !== null && postedDays > 365;
 
   li.innerHTML = `
     <div class="company-avatar tone-${tone}" aria-hidden="true">${esc(initials)}</div>
@@ -239,7 +255,9 @@ function row(j, fresh) {
       <div class="company-row">
         <span class="company-name">${esc(company)}</span>
         <span class="ats-badge">${esc(j.ats || "ats")}</span>
-        ${j.discovered_live ? '<span class="tag new">New</span>' : ""}
+        ${isFreshPost ? '<span class="tag new">New posting</span>' : ""}
+        ${isOlderPost ? '<span class="tag warn">Posted &gt;30d ago</span>' : ""}
+        ${isStalePost ? '<span class="tag bad">Stale &gt;1y</span>' : ""}
       </div>
       <h3 class="job-title"><a href="${href}" target="_blank" rel="noopener noreferrer">${esc(j.title)}</a></h3>
       <p class="job-location"><span aria-hidden="true">⌖ </span>${esc(j.location || "Location not specified")}</p>
@@ -259,7 +277,10 @@ function row(j, fresh) {
       </div>
     </div>
     <div class="job-side">
-      <span class="age" data-prefix="${j.posted_at ? "Posted" : "Found"}" data-t="${esc(j.posted_at || j.first_seen)}">${j.posted_at ? `Posted ${ago(j.posted_at)}` : `Found ${ago(j.first_seen)}`}</span>
+      <div class="dates-stack">
+        ${j.posted_at ? `<span class="age" data-prefix="Posted" data-t="${esc(j.posted_at)}">Posted ${ago(j.posted_at)}</span>` : '<span class="age">Posted unstated</span>'}
+        <span class="age sub" data-prefix="Discovered" data-t="${esc(j.first_seen)}">Discovered ${ago(j.first_seen)}</span>
+      </div>
       <div class="card-actions">
         <a class="apply-link" href="${href}" target="_blank" rel="noopener noreferrer" aria-label="${esc(`Apply to ${j.title} at ${company} (new tab)`)}">Apply <span aria-hidden="true">↗</span></a>
         <div class="secondary-actions">
@@ -527,7 +548,8 @@ async function loadStats() {
   $("#stat-jobs").textContent = Number(s.active_us_jobs || 0).toLocaleString();
   $("#stat-companies").textContent = Number(s.companies || 0).toLocaleString();
   $("#stat-salary").textContent = s.salary_disclosed_pct != null ? `${s.salary_disclosed_pct}%` : "—";
-  $("#stat-new-inline").textContent = Number(s.new_last_24h || 0).toLocaleString();
+  if ($("#stat-posted-24h")) $("#stat-posted-24h").textContent = Number(s.posted_last_24h_us ?? 0).toLocaleString();
+  if ($("#stat-posted-7d")) $("#stat-posted-7d").textContent = Number(s.posted_last_7d_us ?? 0).toLocaleString();
   if (s.eval_metrics?.accuracy != null) {
     $("#stat-eval").textContent = `${Math.round(s.eval_metrics.accuracy * 100)}%`;
   }
@@ -571,10 +593,10 @@ async function renderCoverageTab() {
   const s = statsCache || {};
   const kpis = [
     ["Active US jobs", Number(s.active_us_jobs || 0).toLocaleString()],
+    ["US posted (24h / 7d)", `${Number(s.posted_last_24h_us || 0).toLocaleString()} / ${Number(s.posted_last_7d_us || 0).toLocaleString()}`],
+    ["Stale (>90d posted)", Number(s.stale_over_90d_us || 0).toLocaleString()],
     ["Total active (incl. intl)", Number(s.active_jobs || 0).toLocaleString()],
-    ["Description coverage", `${s.description_coverage_pct ?? 0}%`],
-    ["Salary disclosed", `${Number(s.salary_disclosed_count || 0).toLocaleString()} (${s.salary_disclosed_pct ?? 0}%)`],
-    ["Sponsorship offered", Number(s.sponsorship_offered_count || 0).toLocaleString()],
+    ["Salary disclosed (US)", `${Number(s.salary_disclosed_count || 0).toLocaleString()} (${s.salary_disclosed_pct ?? 0}%)`],
     ["Crawl errors", Number(s.error_companies || 0).toLocaleString()],
   ];
   $("#coverage-kpis").innerHTML = kpis
@@ -767,8 +789,9 @@ more.onclick = () => load(false);
 
 function resetFilters() {
   form.reset();
-  form.elements.hours.value = "24";
-  form.elements.sort.value = "newest_discovered";
+  form.elements.date_field.value = "posted";
+  form.elements.hours.value = "168";
+  form.elements.sort.value = "newest_posted";
   load(true);
 }
 $("#clear").onclick = resetFilters;

@@ -55,7 +55,32 @@ def extract_plain_text(raw):
     return '\n'.join(line for line in lines if line)
 
 
-def enrich(raw, url):
+_NON_SALARY_NUM_RE = re.compile(
+    r'^\s*(?:[mbt]\b|million|billion|trillion)',
+    re.I,
+)
+_NON_SALARY_CTX_RE = re.compile(
+    r'\b(arr|mrr|revenue|funding|valuation|raised|invested|invest|market cap|'
+    r'series [a-f]|seed round|gmv|bookings|savings|budget|transaction volume)\b',
+    re.I,
+)
+_UNIT_TOKEN = r'(?:hour|hourly|hr|hrs|year|yearly|yr|yrs|annum|annually|annual|month|monthly|mo)'
+
+
+def _is_plausible_pay(lo, hi, interval):
+    if hi <= 0 or lo > hi or lo < 0:
+        return False
+    if interval == 'year':
+        return hi >= 15000 and hi <= 5_000_000
+    if interval == 'hour':
+        return hi >= 7 and hi <= 1000
+    if interval == 'month':
+        return hi >= 500 and hi <= 250_000
+    # Unstated interval: require at least $15 to filter out "$0-$10" / token-price noise.
+    return hi >= 15
+
+
+def enrich(raw, url, is_us=None):
     text = extract_plain_text(raw)
     flat_text = re.sub(r'\s+', ' ', text).strip()
     sentences = [s.strip() for s in re.split(r'(?<=[.!?;])\s+|\n+', text) if s.strip()]
@@ -96,51 +121,78 @@ def enrich(raw, url):
                              'interval': _normalize_interval(item.get('interval')),
                              'source': 'structured'})
     salary_evidence = []
-    pay_pattern = (r'\$\s*([\d,]+(?:\.\d+)?\s*[kK]?)\s*(?:-|–|—|to)\s*\$?\s*'
-                   r'([\d,]+(?:\.\d+)?\s*[kK]?)(?:\s*(?:USD|per|/|a)?\s*'
-                   r'(hour|hourly|hr|hrs|year|yearly|yr|yrs|annum|annually|annual|month|monthly|mo))?')
+    # Supports both "$120,000 - $150,000/year" and Amazon's "$156,229/year to $184,800/year".
+    pay_pattern = (
+        r'\$\s*([\d,]+(?:\.\d+)?\s*[kK]?)'
+        r'(?:\s*(?:/|per\s+)?(' + _UNIT_TOKEN + r'))?'
+        r'\s*(?:-|–|—|to)\s*\$?\s*'
+        r'([\d,]+(?:\.\d+)?\s*[kK]?)'
+        r'(?:\s*(?:USD|per|/|a)?\s*(' + _UNIT_TOKEN + r'))?'
+    )
+    us_hint = (
+        bool(is_us)
+        or ('United States' in flat_text)
+        or ('amazon.jobs' in (url or '') and raw.get('country_code') == 'USA')
+    )
     range_spans = []
     for match in re.finditer(pay_pattern, flat_text, re.I):
-        range_spans.append(match.span())
-        context = flat_text[max(0, match.start()-100):match.end()+100]
+        # Reject revenue/funding figures such as "$0 to $55M+ in ARR" or "$2M to $5M raised".
+        after_end = flat_text[match.end():match.end() + 24]
+        if _NON_SALARY_NUM_RE.search(after_end):
+            continue
+        clause = flat_text[max(0, match.start() - 80):match.end() + 80]
+        if _NON_SALARY_CTX_RE.search(clause):
+            continue
+        context = flat_text[max(0, match.start() - 100):match.end() + 100]
         if not re.search(r'pay|salary|compensation|base|hour|annual|year|wage|range', context, re.I):
             continue
-        hi_has_k = 'k' in match[2].lower()
+        hi_has_k = 'k' in match[3].lower()
         lo_has_k = 'k' in match[1].lower()
         lo_raw = _parse_amount(match[1])
-        hi = _parse_amount(match[2])
+        hi = _parse_amount(match[3])
         inherit = hi_has_k and not lo_has_k and lo_raw < 1000 and lo_raw * 1000 <= hi
         lo = _parse_amount(match[1], inherit_k=True) if inherit else lo_raw
-        if lo <= hi and hi > 0:
-            has_usd = 'USD' in match[0].upper() or 'USD' in context.upper() or 'United States' in flat_text
-            currency = 'USD' if has_usd else None
-            salaries.append({'min': lo, 'max': hi, 'currency': currency,
-                             'interval': _normalize_interval(match[3]), 'source': 'posting_text'})
-            salary_evidence.append(context)
+        interval = _normalize_interval(match[4] or match[2])
+        if not _is_plausible_pay(lo, hi, interval):
+            continue
+        range_spans.append(match.span())
+        has_usd = 'USD' in match[0].upper() or 'USD' in context.upper() or us_hint
+        currency = 'USD' if has_usd else None
+        salaries.append({'min': lo, 'max': hi, 'currency': currency,
+                         'interval': interval, 'source': 'posting_text'})
+        salary_evidence.append(context)
 
     fixed_pattern = r'\$\s*([\d,]+(?:\.\d+)?\s*[kK]?)(?![\d,])'
     for match in re.finditer(fixed_pattern, flat_text):
         if any(start <= match.start() < end for start, end in range_spans):
             continue
-        context = flat_text[max(0, match.start()-90):match.end()+90]
-        prefix_full = flat_text[max(0, match.start()-75):match.start()]
+        after_end = flat_text[match.end():match.end() + 24]
+        if _NON_SALARY_NUM_RE.search(after_end):
+            continue
+        context = flat_text[max(0, match.start() - 90):match.end() + 90]
+        if _NON_SALARY_CTX_RE.search(context):
+            continue
+        prefix_full = flat_text[max(0, match.start() - 75):match.start()]
         # Scope lookback to the current sentence/clause so an earlier bonus sentence does not hide base pay.
         prefix = re.split(r'[.!?;]\s*', prefix_full)[-1]
-        suffix = flat_text[match.end():match.end()+60]
+        suffix = flat_text[match.end():match.end() + 60]
         # Require salary context; do not turn signing bonuses or benefits into base pay.
         if not re.search(r'salary|base pay|compensation|hourly (?:rate|pay)|annual pay|starting pay', prefix, re.I):
             continue
         if re.search(r'bonus|equity|stipend|allowance|reimbursement|grant|commission', prefix, re.I):
             continue
         value = _parse_amount(match[1])
-        unit_re = r'\b(hour|hourly|hr|hrs|year|yearly|yr|yrs|annum|annually|annual|month|monthly|mo)\b'
+        unit_re = r'\b(' + _UNIT_TOKEN + r')\b'
         unit = re.search(unit_re, suffix, re.I)
         if not unit:
             unit = re.search(r'\b(hourly|annual|yearly|monthly)\b', prefix, re.I)
-        currency = 'USD' if 'USD' in context.upper() or 'United States' in flat_text else None
+        interval = _normalize_interval(unit[1]) if unit else None
+        if not _is_plausible_pay(value, value, interval):
+            continue
+        currency = 'USD' if 'USD' in context.upper() or us_hint else None
         salaries.append({'min': value, 'max': value, 'kind': 'fixed',
                          'currency': currency,
-                         'interval': _normalize_interval(unit[1]) if unit else None, 'source': 'posting_text'})
+                         'interval': interval, 'source': 'posting_text'})
         salary_evidence.append(context)
 
     unique_salaries, seen_salaries = [], set()

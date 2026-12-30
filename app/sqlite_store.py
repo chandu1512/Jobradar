@@ -296,7 +296,13 @@ def upsert_company_jobs(
 
     for j in jobs:
         loc = loc_fn(ats, j['location'], j.get('raw')) if loc_fn else {'is_us': None, 'states': [], 'remote': False}
-        signals = enrich_fn(j.get('raw') or {}, j['url']) if enrich_fn else {}
+        if enrich_fn:
+            try:
+                signals = enrich_fn(j.get('raw') or {}, j['url'], is_us=loc['is_us'])
+            except TypeError:
+                signals = enrich_fn(j.get('raw') or {}, j['url'])
+        else:
+            signals = {}
         max_year, max_hour, has_salary = _extract_comp_metrics(signals)
         sponsorship_status = (signals.get('sponsorship') or {}).get('status') or 'unknown'
         opt_mentioned = 1 if (signals.get('opt') or {}).get('mentioned') else 0
@@ -577,6 +583,7 @@ def list_jobs(
     remote: bool = False,
     level: str = '',
     hours: int = 24,
+    date_field: str = 'discovered',
     limit: int = 50,
     before_id: int | None = None,
     before_seen: datetime | None = None,
@@ -590,7 +597,7 @@ def list_jobs(
     min_comp: float | None = None,
     comp_interval: str = 'year',
     comp_currency: str = 'USD',
-    keep_unknown_pay: bool = True,
+    keep_unknown_pay: bool = False,
     sponsor_history_only: bool = False,
     reactivated_only: bool = False,
     available_from: date | None = None,
@@ -599,6 +606,9 @@ def list_jobs(
     db_path: Path | str | None = None,
 ) -> list[dict[str, Any]]:
     from fastapi import HTTPException
+
+    from app.categories import matches_category
+
     valid_reqs = {'experience', 'doctoral_degree', 'work_authorization', 'enrollment', 'graduation_window'}
     if applied not in {'all', 'exclude', 'only'}:
         raise HTTPException(422, 'applied must be all, exclude or only')
@@ -612,9 +622,14 @@ def list_jobs(
         raise HTTPException(422, 'comp_interval must be year or hour')
     if sort not in {'newest_discovered', 'newest_posted', 'highest_pay'}:
         raise HTTPException(422, 'sort must be newest_discovered, newest_posted, or highest_pay')
+    if date_field not in {'discovered', 'posted'}:
+        raise HTTPException(422, 'date_field must be discovered or posted')
 
     cutoff = _iso(_utcnow() - timedelta(hours=hours))
-    where = ['j.is_active = 1', 'j.first_seen > ?']
+    if date_field == 'posted':
+        where = ['j.is_active = 1', 'j.posted_at IS NOT NULL', 'j.posted_at > ?']
+    else:
+        where = ['j.is_active = 1', 'j.first_seen > ?']
     params: list[Any] = [cutoff]
 
     if us:
@@ -653,7 +668,7 @@ def list_jobs(
         'newest_posted': 'coalesce(j.posted_at, j.first_seen) DESC, j.id DESC',
         'highest_pay': (
             'coalesce(j.max_annual_usd, -1) DESC, coalesce(j.max_hourly_usd, -1) DESC, '
-            'j.first_seen DESC, j.id DESC'
+            'coalesce(j.posted_at, j.first_seen) DESC, j.id DESC'
         ),
     }
     if sort == 'newest_discovered':
@@ -669,7 +684,6 @@ def list_jobs(
         params.append(before_id)
 
     state_filter = {s.strip().upper() for s in state.split(',') if s.strip()} if state else set()
-    cat_re = CATEGORY_PATTERNS.get(category) if category else None
     lvl_re = LEVEL_PATTERNS.get(level) if level in LEVEL_PATTERNS else None
 
     with connect(db_path) as conn:
@@ -697,7 +711,7 @@ def list_jobs(
                 row_states = set(json.loads(row['states'] or '[]'))
                 if not (row_states & state_filter):
                     continue
-            if cat_re and not cat_re.search(row['title'] or ''):
+            if category and not matches_category(row['title'] or '', category):
                 continue
             if level == 'entry_body' and SENIOR_RE.search(row['title'] or ''):
                 continue
@@ -795,7 +809,11 @@ def _median(values: list[float]) -> float | None:
 
 
 def stats(db_path: Path | str | None = None) -> dict[str, Any]:
-    cutoff_24h = _iso(_utcnow() - timedelta(hours=24))
+    now = _utcnow()
+    cutoff_24h = _iso(now - timedelta(hours=24))
+    cutoff_7d = _iso(now - timedelta(days=7))
+    cutoff_30d = _iso(now - timedelta(days=30))
+    cutoff_90d = _iso(now - timedelta(days=90))
     with connect(db_path) as conn:
         total_companies = conn.execute("SELECT count(*) AS n FROM companies WHERE active = 1").fetchone()['n']
         active_jobs = conn.execute("SELECT count(*) AS n FROM jobs WHERE is_active = 1").fetchone()['n']
@@ -807,6 +825,20 @@ def stats(db_path: Path | str | None = None) -> dict[str, Any]:
         ).fetchone()['n']
         live_new_24h = conn.execute(
             "SELECT count(*) AS n FROM jobs WHERE discovered_live = 1 AND is_us = 1 AND first_seen > ?", (cutoff_24h,)
+        ).fetchone()['n']
+        posted_24h_us = conn.execute(
+            "SELECT count(*) AS n FROM jobs WHERE is_active = 1 AND is_us = 1 AND posted_at > ?", (cutoff_24h,)
+        ).fetchone()['n']
+        posted_7d_us = conn.execute(
+            "SELECT count(*) AS n FROM jobs WHERE is_active = 1 AND is_us = 1 AND posted_at > ?", (cutoff_7d,)
+        ).fetchone()['n']
+        posted_30d_us = conn.execute(
+            "SELECT count(*) AS n FROM jobs WHERE is_active = 1 AND is_us = 1 AND posted_at > ?", (cutoff_30d,)
+        ).fetchone()['n']
+        stale_90d_us = conn.execute(
+            "SELECT count(*) AS n FROM jobs WHERE is_active = 1 AND is_us = 1 "
+            "AND posted_at IS NOT NULL AND posted_at <= ?",
+            (cutoff_90d,),
         ).fetchone()['n']
         salary_disclosed = conn.execute(
             "SELECT count(*) AS n FROM jobs WHERE is_active = 1 AND is_us = 1 AND has_salary = 1"
@@ -857,6 +889,11 @@ def stats(db_path: Path | str | None = None) -> dict[str, Any]:
             'active_jobs': active_jobs,
             'active_us_jobs': active_us_jobs,
             'new_last_24h': live_new_24h or new_last_24h,
+            'discovered_last_24h_us': live_new_24h or new_last_24h,
+            'posted_last_24h_us': posted_24h_us,
+            'posted_last_7d_us': posted_7d_us,
+            'posted_last_30d_us': posted_30d_us,
+            'stale_over_90d_us': stale_90d_us,
             'salary_disclosed_count': salary_disclosed,
             'salary_disclosed_pct': round(100 * salary_disclosed / active_us_jobs, 1) if active_us_jobs else 0.0,
             'description_coverage_pct': round(100 * desc_available / active_us_jobs, 1) if active_us_jobs else 0.0,
@@ -869,8 +906,8 @@ def stats(db_path: Path | str | None = None) -> dict[str, Any]:
             'median_detect_minutes': med_age,
             'median_posting_age_at_detection_minutes': med_age,
             'detection_metric_note': (
-                'Posting age includes upstream publication delays; observation gap is an upper bound '
-                'since the preceding successful full feed crawl. Historical jobs have no observation bound.'
+                'Posting age uses employer posted_at timestamps; discovery time reflects when JobRadar '
+                'first observed the listing. On initial backfill, older listings are discovered today.'
             ),
         }
 

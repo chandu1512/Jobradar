@@ -136,8 +136,12 @@ VALID_SORTS = {
 }
 
 
-def _filters(q, location, state, us, remote, level, hours, category="", company=""):
-    where = ["j.is_active", "j.first_seen > now() - %(hours)s::int * interval '1 hour'"]
+def _filters(q, location, state, us, remote, level, hours, category="", company="", date_field="discovered"):
+    from app.categories import CATEGORY_EXCLUDES
+    if date_field == "posted":
+        where = ["j.is_active", "j.posted_at IS NOT NULL", "j.posted_at > now() - %(hours)s::int * interval '1 hour'"]
+    else:
+        where = ["j.is_active", "j.first_seen > now() - %(hours)s::int * interval '1 hour'"]
     args = {"hours": hours}
     if q:
         where.append("(j.title ILIKE %(q)s OR c.name ILIKE %(q)s)")
@@ -166,6 +170,9 @@ def _filters(q, location, state, us, remote, level, hours, category="", company=
             raise HTTPException(status_code=422, detail="Unknown job category")
         where.append("j.title ~* %(category_pattern)s")
         args["category_pattern"] = PATTERNS[category]
+        if category in CATEGORY_EXCLUDES:
+            where.append("j.title !~* %(category_exclude)s")
+            args["category_exclude"] = CATEGORY_EXCLUDES[category]
     return " AND ".join(where), args
 
 
@@ -180,23 +187,26 @@ def _load_evals():
 
 @app.get("/jobs")
 def list_jobs(q: str = "", location: str = "", state: str = "", us: bool = True, remote: bool = False,
-              level: str = "", hours: int = Query(24, le=24 * 90), limit: int = Query(50, le=200),
+              level: str = "", hours: int = Query(24, le=24 * 365), date_field: str = "discovered",
+              limit: int = Query(50, le=200),
               before_id: int | None = None, before_seen: datetime | None = None,
               category: str = "", company: str = "",
               sponsorship: str = "", opt_mentioned: bool = False, salary_disclosed: bool = False,
               requirement: str = "", applied: str = "all",
               min_comp: float | None = Query(None, ge=0, allow_inf_nan=False), comp_interval: str = "year",
-              comp_currency: str = Query("USD", min_length=3, max_length=3), keep_unknown_pay: bool = True,
+              comp_currency: str = Query("USD", min_length=3, max_length=3), keep_unknown_pay: bool = False,
               sponsor_history_only: bool = False, reactivated_only: bool = False,
               available_from: date | None = None,
               sort: str = "newest_discovered",
               authorization: str | None = Header(None)):
     if sort not in VALID_SORTS:
         raise HTTPException(422, "sort must be newest_discovered, newest_posted, or highest_pay")
+    if date_field not in {"discovered", "posted"}:
+        raise HTTPException(422, "date_field must be discovered or posted")
     if sqlite_store.use_sqlite():
         return sqlite_store.list_jobs(
             q=q, location=location, state=state, us=us, remote=remote, level=level,
-            hours=hours, limit=limit, before_id=before_id, before_seen=before_seen,
+            hours=hours, date_field=date_field, limit=limit, before_id=before_id, before_seen=before_seen,
             category=category, company=company, sponsorship=sponsorship,
             opt_mentioned=opt_mentioned, salary_disclosed=salary_disclosed,
             requirement=requirement, applied=applied, min_comp=min_comp,
@@ -209,7 +219,7 @@ def list_jobs(q: str = "", location: str = "", state: str = "", us: bool = True,
     if applied not in {"all", "exclude", "only"}:
         raise HTTPException(422, "applied must be all, exclude or only")
     # Requirement filters surface evidence, never assert personal eligibility.
-    where, args = _filters(q, location, state, us, remote, level, hours, category, company)
+    where, args = _filters(q, location, state, us, remote, level, hours, category, company, date_field=date_field)
     args["workspace_id"] = workspace_id
     if applied != "all":
         where += " AND " + (APPLIED_SQL if applied == "only" else f"NOT ({APPLIED_SQL})")
@@ -268,17 +278,18 @@ def list_jobs(q: str = "", location: str = "", state: str = "", us: bool = True,
 
 @app.get("/jobs/export")
 def export_jobs(q: str = "", location: str = "", state: str = "", us: bool = True, remote: bool = False,
-                level: str = "", hours: int = Query(168, le=24 * 90), category: str = "", company: str = "",
+                level: str = "", hours: int = Query(168, le=24 * 365), date_field: str = "discovered",
+                category: str = "", company: str = "",
                 sponsorship: str = "", opt_mentioned: bool = False, salary_disclosed: bool = False,
                 requirement: str = "", applied: str = "all",
                 min_comp: float | None = Query(None, ge=0, allow_inf_nan=False), comp_interval: str = "year",
-                comp_currency: str = Query("USD", min_length=3, max_length=3), keep_unknown_pay: bool = True,
+                comp_currency: str = Query("USD", min_length=3, max_length=3), keep_unknown_pay: bool = False,
                 sponsor_history_only: bool = False, reactivated_only: bool = False,
                 available_from: date | None = None, sort: str = "newest_discovered",
                 authorization: str | None = Header(None)):
     rows = list_jobs(
         q=q, location=location, state=state, us=us, remote=remote, level=level, hours=hours,
-        limit=200, category=category, company=company, sponsorship=sponsorship,
+        date_field=date_field, limit=200, category=category, company=company, sponsorship=sponsorship,
         opt_mentioned=opt_mentioned, salary_disclosed=salary_disclosed, requirement=requirement,
         applied=applied, min_comp=min_comp, comp_interval=comp_interval,
         comp_currency=comp_currency, keep_unknown_pay=keep_unknown_pay,
@@ -556,8 +567,18 @@ def stats():
       (SELECT count(*) FROM companies WHERE active AND last_status='error') AS error_companies,
       (SELECT count(*) FROM jobs WHERE is_active) AS active_jobs,
       (SELECT count(*) FROM jobs WHERE is_active AND is_us) AS active_us_jobs,
-      (SELECT count(*) FROM jobs WHERE discovered_live
+      (SELECT count(*) FROM jobs WHERE discovered_live AND is_us
          AND first_seen > now() - interval '24 hours') AS new_last_24h,
+      (SELECT count(*) FROM jobs WHERE discovered_live AND is_us
+         AND first_seen > now() - interval '24 hours') AS discovered_last_24h_us,
+      (SELECT count(*) FROM jobs WHERE is_active AND is_us
+         AND posted_at > now() - interval '24 hours') AS posted_last_24h_us,
+      (SELECT count(*) FROM jobs WHERE is_active AND is_us
+         AND posted_at > now() - interval '7 days') AS posted_last_7d_us,
+      (SELECT count(*) FROM jobs WHERE is_active AND is_us
+         AND posted_at > now() - interval '30 days') AS posted_last_30d_us,
+      (SELECT count(*) FROM jobs WHERE is_active AND is_us
+         AND posted_at IS NOT NULL AND posted_at <= now() - interval '90 days') AS stale_over_90d_us,
       (SELECT count(*) FROM jobs WHERE is_active AND is_us
          AND jsonb_array_length(coalesce(signals->'salary'->'ranges','[]'::jsonb))>0) AS salary_disclosed_count,
       (SELECT count(*) FROM jobs WHERE is_active AND is_us

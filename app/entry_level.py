@@ -18,7 +18,7 @@ def classify(text):
         if not snippet:
             continue
         if re.search(r'\b(recent graduates?|new[ -]grads?|early[ -]career|entry[ -]level|graduate program)\b'
-                     r'|\bno (?:prior |professional |work )?experience (?:is )?required\b'
+                     r'|\bno (?:(?:prior|professional|work|industry)\s+){0,2}experience (?:is )?required\b'
                      r'|\bup to [12] years?\s+(?:of\s+)?' + exp_words + r'\b',
                      snippet, re.I):
             evidence.append(snippet)
