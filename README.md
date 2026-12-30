@@ -5,13 +5,13 @@ Greenhouse, Lever, Ashby, SmartRecruiters, Amazon, and Workday careers endpoints
 company hiring pages, with a focus on new graduates and international students.
 
 The system supports three deployment modes with **no LLM or paid API keys required**:
-- **Vercel Serverless Snapshot (`$0/mo`)**: `api/index.py` serves a compact compressed SQLite + FTS5 snapshot (`data/vercel_db/jobradar.db.gz`, **4.5 MB**) refreshed automatically every hour by `.github/workflows/sync-data.yml`.
+- **Vercel Serverless Snapshot (`$0/mo`)**: `api/index.py` serves a compact compressed SQLite + FTS5 snapshot (`data/vercel_db/jobradar.db.gz`, **9.2 MB**) refreshed automatically every hour by `.github/workflows/sync-data.yml`.
 - **Single-Container Live Poller (Render Free / Docker / Cloud Run)**: `python -m app.entrypoint` runs FastAPI on SQLite with an in-process background poller (`LIVE_POLL_MINUTES=15`) and an on-demand `POST /refresh` endpoint.
 - **Full Docker Compose Pipeline**: Postgres + Redis Streams + parallel workers (with `XAUTOCLAIM` recovery and per-host rate limiting) + scheduler + description enrichment + live SSE.
 
 ## Features (v2)
 
-- **45 live-verified seed boards** across Greenhouse, Lever, Ashby, SmartRecruiters, Amazon, and Workday (10,700+ active roles, 6,900+ US roles, ~75% salary disclosed), plus Common Crawl, YC, and SEC EDGAR discovery.
+- **164 live-verified seed boards** across Greenhouse, Lever, Ashby, SmartRecruiters, Amazon, and Workday (25,600+ active roles, 17,500+ US roles, ~84% salary disclosed), plus Common Crawl, YC, and SEC EDGAR discovery.
 - **Workday CXS adapter** with strict `*.wdN.myworkdayjobs.com` host validation and validated URL intake.
 - **Hardened evidence parsers** with a **43-case automated eval benchmark** (`evals/run_evals.py` — **100% pass rate**): case-sensitive OPT/CPT matching, `$80–$120k` multiplier inheritance, interval normalization, HTML block-tag sentence breaks, clause-scoped bonus guards, sponsorship denial/offer detection, entry-level modifiers, and start dates.
 - **3-Tab Daylight UI** (zero-build HTML/CSS/JS): **Jobs** (grouped filters, URL query-param sync, active filter pills, sort by newest/posted/highest pay, CSV export, direct Apply links, undoable Mark Applied toast, slide-over **Job Detail Drawer**), **Coverage & Stats** (ATS & US state charts, live company lookup, detection latency), and **Quality & Evals** (live benchmark scorecard & inspectable cases).

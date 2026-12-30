@@ -32,6 +32,7 @@ def crawl_all(
     min_interval: float = 0.25,
     max_companies: int | None = None,
     gzip_out: Path | None = None,
+    only_new: bool = False,
 ) -> dict:
     """Fetch all configured companies into SQLite and optionally emit a gzipped snapshot."""
     db_path = Path(db_path)
@@ -40,6 +41,15 @@ def crawl_all(
 
     with open(csv_path, newline='', encoding='utf-8') as f:
         companies = [row for row in csv.DictReader(f) if row.get('ats') in FETCHERS and row.get('slug')]
+    if only_new:
+        with sqlite_store.connect(db_path) as conn:
+            crawled = {
+                (r['ats'], r['slug'])
+                for r in conn.execute(
+                    "SELECT ats, slug FROM companies WHERE last_successful_crawl_at IS NOT NULL"
+                ).fetchall()
+            }
+        companies = [c for c in companies if (c['ats'].strip(), c['slug'].strip()) not in crawled]
     if max_companies is not None:
         companies = companies[:max_companies]
 
@@ -107,6 +117,7 @@ def main():
     parser.add_argument('--max-companies', type=int, default=None)
     parser.add_argument('--timeout', type=float, default=20.0)
     parser.add_argument('--min-interval', type=float, default=0.25)
+    parser.add_argument('--only-new', action='store_true')
     args = parser.parse_args()
     totals = crawl_all(
         db_path=args.db,
@@ -115,6 +126,7 @@ def main():
         min_interval=args.min_interval,
         max_companies=args.max_companies,
         gzip_out=args.gzip_out,
+        only_new=args.only_new,
     )
     print(
         f"done: ok={totals['ok']}/{totals['attempted']} "
