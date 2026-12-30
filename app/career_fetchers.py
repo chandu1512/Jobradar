@@ -103,11 +103,17 @@ def workday(client, slug, max_pages=10):
     limit = 20
     for page in range(max_pages):
         offset = page * limit
-        response = client.post(
-            api_url,
-            json={'appliedFacets': {}, 'limit': limit, 'offset': offset, 'searchText': ''},
-            headers={'Accept': 'application/json', 'Content-Type': 'application/json'},
-        )
+        response = None
+        for attempt in range(3):
+            response = client.post(
+                api_url,
+                json={'appliedFacets': {}, 'limit': limit, 'offset': offset, 'searchText': ''},
+                headers={'Accept': 'application/json', 'Content-Type': 'application/json'},
+            )
+            if response.status_code != 429 or attempt == 2:
+                break
+            wait = min(8.0, 1.5 * (attempt + 1))
+            time.sleep(wait)
         response.raise_for_status()
         payload = response.json()
         postings = payload.get('jobPostings')
@@ -137,6 +143,6 @@ def workday(client, slug, max_pages=10):
         if isinstance(total, int) and offset + len(postings) >= total:
             full = list(jobs)
             return full
-        time.sleep(0.25)
+        time.sleep(0.6)
     return jobs
 
