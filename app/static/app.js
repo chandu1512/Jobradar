@@ -670,11 +670,15 @@ async function categories() {
 async function loadStates() {
   const hours = form.elements.hours.value || "168";
   const rows = await getJson(`/states?hours=${Math.max(168, Number(hours))}&us=true`);
-  if (Math.max(168, Number(hours)) === 168) statesCache = rows;
+  if (Math.max(168, Number(hours)) === 168) {
+    statesCache = [...rows].sort((a, b) => Number(b.n) - Number(a.n) || a.state.localeCompare(b.state));
+  }
   const sel = form.elements.state;
   const current = sel.value;
   sel.length = 1;
-  rows.sort((a, b) => a.state.localeCompare(b.state)).forEach((r) => sel.add(new Option(`${r.state} (${r.n})`, r.state)));
+  [...rows]
+    .sort((a, b) => a.state.localeCompare(b.state))
+    .forEach((r) => sel.add(new Option(`${r.state} (${r.n})`, r.state)));
   if (current) sel.value = current;
 }
 
