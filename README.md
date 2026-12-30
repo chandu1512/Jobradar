@@ -1,22 +1,22 @@
 # JobRadar
 
 JobRadar discovers company hiring boards and collects openings directly from public
-Greenhouse, Lever, Ashby, SmartRecruiters, and Amazon careers endpoints. It helps candidates find US roles and apply through
+Greenhouse, Lever, Ashby, SmartRecruiters, Amazon, and Workday careers endpoints. It helps candidates find fresh US roles and apply through
 company hiring pages, with a focus on new graduates and international students.
 
-The system combines company discovery, scheduled crawling, Postgres storage, Redis Streams,
-a FastAPI service, and a browser interface with live updates. Current ingestion does not
-require an LLM or paid API keys.
+The system supports three deployment modes with **no LLM or paid API keys required**:
+- **Vercel Serverless Snapshot (`$0/mo`)**: `api/index.py` serves a compact compressed SQLite + FTS5 snapshot (`data/vercel_db/jobradar.db.gz`, **4.5 MB**) refreshed automatically every hour by `.github/workflows/sync-data.yml`.
+- **Single-Container Live Poller (Render Free / Docker / Cloud Run)**: `python -m app.entrypoint` runs FastAPI on SQLite with an in-process background poller (`LIVE_POLL_MINUTES=15`) and an on-demand `POST /refresh` endpoint.
+- **Full Docker Compose Pipeline**: Postgres + Redis Streams + parallel workers (with `XAUTOCLAIM` recovery and per-host rate limiting) + scheduler + description enrichment + live SSE.
 
-## Features
+## Features (v2)
 
-- Company discovery from Common Crawl, YC company lists, and SEC EDGAR, plus validated careers URL intake.
-- Board validation before promotion into the crawl pipeline.
-- Scalable workers, idempotent job upserts, closed listing detection, and crawl history.
-- US location, state, and remote classification.
-- Title and company search, 21 role categories, and new graduate and internship filters.
-- Direct hiring page links and live browser updates through server sent events (SSE).
-- Coverage, job counts, and detection latency metrics at `/stats`.
+- **45 live-verified seed boards** across Greenhouse, Lever, Ashby, SmartRecruiters, Amazon, and Workday (10,700+ active roles, 6,900+ US roles, ~75% salary disclosed), plus Common Crawl, YC, and SEC EDGAR discovery.
+- **Workday CXS adapter** with strict `*.wdN.myworkdayjobs.com` host validation and validated URL intake.
+- **Hardened evidence parsers** with a **43-case automated eval benchmark** (`evals/run_evals.py` — **100% pass rate**): case-sensitive OPT/CPT matching, `$80–$120k` multiplier inheritance, interval normalization, HTML block-tag sentence breaks, clause-scoped bonus guards, sponsorship denial/offer detection, entry-level modifiers, and start dates.
+- **3-Tab Daylight UI** (zero-build HTML/CSS/JS): **Jobs** (grouped filters, URL query-param sync, active filter pills, sort by newest/posted/highest pay, CSV export, direct Apply links, undoable Mark Applied toast, slide-over **Job Detail Drawer**), **Coverage & Stats** (ATS & US state charts, live company lookup, detection latency), and **Quality & Evals** (live benchmark scorecard & inspectable cases).
+- **Resilient backend**: composite keyset pagination (`before_seen` + `before_id`), `XAUTOCLAIM` worker recovery, per-host rate limiting (`app/ratelimit.py`), `GET /jobs/{id}`, CSV formula-injection neutralization, automatic SSE-to-polling fallback, and CI workflow (`.github/workflows/ci.yml`).
+- Private workspace sync (`/workspaces`, `/applications`, `/applications/export`) persisted across restarts.
 
 ## Architecture
 

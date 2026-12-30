@@ -49,7 +49,13 @@ async def _lever(client, slug):
 
 async def _ashby(client, slug):
     r = await client.get(f"https://api.ashbyhq.com/posting-api/job-board/{slug}")
-    return r.status_code, None, (_job_count(r.json(), "jobs") if r.status_code == 200 else 0)
+    if r.status_code != 200:
+        return r.status_code, None, 0
+    payload = r.json()
+    jobs = _job_count(payload, "jobs")
+    org = payload.get("organization")
+    name = org.get("name") if isinstance(org, dict) else None
+    return 200, name, jobs
 
 
 async def _smartrecruiters(client, slug):
@@ -74,8 +80,25 @@ async def _amazon(client, slug):
     return 200, "Amazon", _job_count(payload, "jobs")
 
 
+async def _workday(client, slug):
+    from app.career_fetchers import parse_workday_slug
+    tenant, site, host = parse_workday_slug(slug)
+    r = await client.post(
+        f"https://{host}/wday/cxs/{tenant}/{site}/jobs",
+        json={"appliedFacets": {}, "limit": 1, "offset": 0, "searchText": ""},
+        headers={"Accept": "application/json", "Content-Type": "application/json"},
+    )
+    if r.status_code != 200:
+        return r.status_code, None, 0
+    payload = r.json()
+    postings = payload.get("jobPostings")
+    if not isinstance(postings, list):
+        raise ValueError("invalid Workday jobs payload")
+    return 200, tenant.capitalize(), len(postings)
+
+
 PROBES = {"greenhouse": _greenhouse, "lever": _lever, "ashby": _ashby,
-          "smartrecruiters": _smartrecruiters, "amazon": _amazon}
+          "smartrecruiters": _smartrecruiters, "amazon": _amazon, "workday": _workday}
 
 
 def classify(c, code, board_name, jobs):

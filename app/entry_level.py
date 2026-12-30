@@ -8,24 +8,35 @@ MONTHS = {name.lower(): i for i, name in enumerate(
 
 def classify(text):
     evidence, conflicts, starts = [], [], []
-    for sentence in re.split(r'(?<=[.!?;])\s+', text):
-        snippet = sentence[:1000]
+    exp_words = (
+        r'(?:(?:professional|relevant|industry|work|related|software|engineering|'
+        r'data|analytics|hands-on|practical)\s+){0,2}'
+        r'(?:experience|professional|relevant|industry|work)'
+    )
+    for sentence in re.split(r'(?<=[.!?;])\s+|\n+', text):
+        snippet = sentence.strip()[:1000]
+        if not snippet:
+            continue
         if re.search(r'\b(recent graduates?|new[ -]grads?|early[ -]career|entry[ -]level|graduate program)\b'
-                     r'|\bno (?:prior |professional |work )?experience (?:is )?required\b', sentence, re.I):
+                     r'|\bno (?:prior |professional |work )?experience (?:is )?required\b'
+                     r'|\bup to [12] years?\s+(?:of\s+)?' + exp_words + r'\b',
+                     snippet, re.I):
             evidence.append(snippet)
-        for match in re.finditer(r'\b(\d{1,2})\s*(?:[-–]|to)\s*(\d{1,2})\s+years?\s+(?:of\s+)?'
-                                 r'(?:experience|professional|relevant|industry|work)', sentence, re.I):
+        for match in re.finditer(r'\b(\d{1,2})\s*(?:[-–]|to)\s*(\d{1,2})\s+years?\s+(?:of\s+)?' + exp_words,
+                                 snippet, re.I):
             if int(match[1]) <= 2 and int(match[2]) <= 2:
                 evidence.append(snippet)
-        if not re.search(r'\bpreferred\b|nice.to.have|a plus', sentence, re.I):
-            for match in re.finditer(r'\b(\d{1,2})\s*(?:\+|[-–]\s*\d{1,2})?\s+years?\s+(?:of\s+)?'
-                                     r'(?:experience|professional|relevant|industry|work)', sentence, re.I):
+        for _ in re.finditer(r'\b([01])\+\s+years?\s+(?:of\s+)?' + exp_words, snippet, re.I):
+            evidence.append(snippet)
+        if not re.search(r'\bpreferred\b|nice.to.have|a plus|bonus points?|ideally', snippet, re.I):
+            for match in re.finditer(r'\b(\d{1,2})\s*(?:\+|[-–]\s*\d{1,2})?\s+years?\s+(?:of\s+)?' + exp_words,
+                                     snippet, re.I):
                 if int(match[1]) >= 3:
                     conflicts.append(snippet)
         # Only dates explicitly tied to starting employment, not graduation windows.
         pattern = (r'\b(?:start(?:ing)?(?: date)?|begin(?:ning)?)\s*(?:is|:|in|on|by)?\s*'
                    r'(' + '|'.join(MONTHS) + r')\s+(?:(\d{1,2}),?\s+)?(20\d{2})\b')
-        for match in re.finditer(pattern, sentence, re.I):
+        for match in re.finditer(pattern, snippet, re.I):
             try:
                 value = date(int(match[3]), MONTHS[match[1].lower()], int(match[2] or 1))
             except ValueError:

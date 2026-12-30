@@ -1,10 +1,11 @@
-"""Rate-limited SmartRecruiters detail enrichment, independent of discovery."""
+"""Rate-limited posting detail enrichment for SmartRecruiters, Greenhouse, and Lever."""
 import time
 
 import httpx
 from psycopg.types.json import Jsonb
 
 from app.db import connect
+from app.ratelimit import default_limiter
 from app.signals import enrich
 
 
@@ -20,11 +21,13 @@ def batch(client, before_id=None):
         """, (before_id, before_id)).fetchall()
     for row in rows:
         try:
+            ats = row.get('ats', 'smartrecruiters')
             url = (f"https://api.smartrecruiters.com/v1/companies/{row['slug']}/postings/{row['ext_id']}"
-                   if row.get('ats', 'smartrecruiters') == 'smartrecruiters' else
+                   if ats == 'smartrecruiters' else
                    f"https://boards-api.greenhouse.io/v1/boards/{row['slug']}/jobs/{row['ext_id']}")
-            if row.get('ats') == 'lever':
+            if ats == 'lever':
                 url = f"https://api.lever.co/v0/postings/{row['slug']}/{row['ext_id']}"
+            default_limiter.wait(url)
             response = client.get(url)
             response.raise_for_status()
             detail = response.json()
@@ -45,7 +48,8 @@ def batch(client, before_id=None):
 
 
 def main():
-    with httpx.Client(timeout=15, follow_redirects=True) as client:
+    headers = {"User-Agent": "JobRadar/0.2 (+https://github.com/chandu1512/Jobradar)"}
+    with httpx.Client(timeout=15, headers=headers, follow_redirects=True) as client:
         cursor = None
         while True:
             try:

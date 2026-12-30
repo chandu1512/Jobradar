@@ -1,0 +1,402 @@
+{
+  "run_at": "2026-12-30T02:36:54.866549+00:00",
+  "total_cases": 43,
+  "engine": "Rule-based Evidence Extraction (Salary, Visa/OPT, Entry-Level, Requirements, Location, Categories)",
+  "metrics": {
+    "accuracy": 1.0,
+    "passed": 43,
+    "failed": 0,
+    "latency_p50_ms": 0.12,
+    "latency_p95_ms": 3.577
+  },
+  "by_category": [
+    {
+      "category": "Salary Parsing",
+      "cases": 9,
+      "passed": 9,
+      "accuracy": 1.0,
+      "avg_latency_ms": 1.326
+    },
+    {
+      "category": "Visa & OPT",
+      "cases": 9,
+      "passed": 9,
+      "accuracy": 1.0,
+      "avg_latency_ms": 0.16
+    },
+    {
+      "category": "Entry-Level & Dates",
+      "cases": 7,
+      "passed": 7,
+      "accuracy": 1.0,
+      "avg_latency_ms": 0.047
+    },
+    {
+      "category": "Requirements",
+      "cases": 6,
+      "passed": 6,
+      "accuracy": 1.0,
+      "avg_latency_ms": 0.068
+    },
+    {
+      "category": "Location",
+      "cases": 6,
+      "passed": 6,
+      "accuracy": 1.0,
+      "avg_latency_ms": 1.157
+    },
+    {
+      "category": "Categories",
+      "cases": 6,
+      "passed": 6,
+      "accuracy": 1.0,
+      "avg_latency_ms": 0.06
+    }
+  ],
+  "cases": [
+    {
+      "id": "sal_01",
+      "category": "Salary Parsing",
+      "label": "Structured Ashby annual range",
+      "passed": true,
+      "latency_ms": 3.741,
+      "detail": "Expected 120000-160000 USD/year"
+    },
+    {
+      "id": "sal_02",
+      "category": "Salary Parsing",
+      "label": "Shorthand $80-$120k inherits k multiplier",
+      "passed": true,
+      "latency_ms": 4.426,
+      "detail": "Expected 80000-120000 USD/year"
+    },
+    {
+      "id": "sal_03",
+      "category": "Salary Parsing",
+      "label": "Hourly range normalized to hour",
+      "passed": true,
+      "latency_ms": 0.18,
+      "detail": "Expected 28-36 USD/hour"
+    },
+    {
+      "id": "sal_04",
+      "category": "Salary Parsing",
+      "label": "Fixed salary with period",
+      "passed": true,
+      "latency_ms": 0.9,
+      "detail": "Expected fixed 95000/year"
+    },
+    {
+      "id": "sal_05",
+      "category": "Salary Parsing",
+      "label": "Unknown currency/period stays null",
+      "passed": true,
+      "latency_ms": 0.221,
+      "detail": "Expected currency=None, interval=None"
+    },
+    {
+      "id": "sal_06",
+      "category": "Salary Parsing",
+      "label": "Signing bonus excluded from base pay",
+      "passed": true,
+      "latency_ms": 0.207,
+      "detail": "Expected empty ranges"
+    },
+    {
+      "id": "sal_07",
+      "category": "Salary Parsing",
+      "label": "Bonus in prior sentence does not hide base salary",
+      "passed": true,
+      "latency_ms": 0.179,
+      "detail": "Expected fixed 110000/year"
+    },
+    {
+      "id": "sal_08",
+      "category": "Salary Parsing",
+      "label": "Recidiviz HTML fixture fixed compensation",
+      "passed": true,
+      "latency_ms": 1.932,
+      "detail": "Expected fixed 85000"
+    },
+    {
+      "id": "sal_09",
+      "category": "Salary Parsing",
+      "label": "Range not duplicated as fixed",
+      "passed": true,
+      "latency_ms": 0.15,
+      "detail": "Expected exactly 1 range entry"
+    },
+    {
+      "id": "vis_01",
+      "category": "Visa & OPT",
+      "label": "Explicit sponsorship denial",
+      "passed": true,
+      "latency_ms": 0.135,
+      "detail": "Expected not_offered"
+    },
+    {
+      "id": "vis_02",
+      "category": "Visa & OPT",
+      "label": "Contraction denial (don\u2019t sponsor)",
+      "passed": true,
+      "latency_ms": 0.12,
+      "detail": "Expected not_offered"
+    },
+    {
+      "id": "vis_03",
+      "category": "Visa & OPT",
+      "label": "Explicit sponsorship offered",
+      "passed": true,
+      "latency_ms": 0.124,
+      "detail": "Expected offered"
+    },
+    {
+      "id": "vis_04",
+      "category": "Visa & OPT",
+      "label": "We sponsor H-1B offered",
+      "passed": true,
+      "latency_ms": 0.251,
+      "detail": "Expected offered"
+    },
+    {
+      "id": "vis_05",
+      "category": "Visa & OPT",
+      "label": "Conflicting statements flagged",
+      "passed": true,
+      "latency_ms": 0.175,
+      "detail": "Expected conflicting"
+    },
+    {
+      "id": "vis_06",
+      "category": "Visa & OPT",
+      "label": "No sponsorship required is not denial",
+      "passed": true,
+      "latency_ms": 0.127,
+      "detail": "Expected unknown (not not_offered)"
+    },
+    {
+      "id": "vis_07",
+      "category": "Visa & OPT",
+      "label": "Silent posting stays unknown",
+      "passed": true,
+      "latency_ms": 0.098,
+      "detail": "Expected unknown"
+    },
+    {
+      "id": "vis_08",
+      "category": "Visa & OPT",
+      "label": "Lowercase opt-in/opt-out does not false-flag OPT",
+      "passed": true,
+      "latency_ms": 0.113,
+      "detail": "Expected opt.mentioned=False"
+    },
+    {
+      "id": "vis_09",
+      "category": "Visa & OPT",
+      "label": "Uppercase OPT and spelled-out training detected",
+      "passed": true,
+      "latency_ms": 0.297,
+      "detail": "Expected both True"
+    },
+    {
+      "id": "ent_01",
+      "category": "Entry-Level & Dates",
+      "label": "0 to 2 years detected as entry evidence",
+      "passed": true,
+      "latency_ms": 0.054,
+      "detail": "Expected entry_evidence"
+    },
+    {
+      "id": "ent_02",
+      "category": "Entry-Level & Dates",
+      "label": "1+ years detected as entry evidence",
+      "passed": true,
+      "latency_ms": 0.037,
+      "detail": "Expected entry_evidence"
+    },
+    {
+      "id": "ent_03",
+      "category": "Entry-Level & Dates",
+      "label": "Up to 2 years detected as entry evidence",
+      "passed": true,
+      "latency_ms": 0.043,
+      "detail": "Expected entry_evidence"
+    },
+    {
+      "id": "ent_04",
+      "category": "Entry-Level & Dates",
+      "label": "Conflicting new grad + 5 years flags review",
+      "passed": true,
+      "latency_ms": 0.05,
+      "detail": "Expected review_required"
+    },
+    {
+      "id": "ent_05",
+      "category": "Entry-Level & Dates",
+      "label": "Preferred 5 years does not contradict entry",
+      "passed": true,
+      "latency_ms": 0.037,
+      "detail": "Expected entry_evidence"
+    },
+    {
+      "id": "ent_06",
+      "category": "Entry-Level & Dates",
+      "label": "Start date distinguished from graduation",
+      "passed": true,
+      "latency_ms": 0.075,
+      "detail": "Expected single 2027-06-01 month precision"
+    },
+    {
+      "id": "ent_07",
+      "category": "Entry-Level & Dates",
+      "label": "Invalid calendar date ignored",
+      "passed": true,
+      "latency_ms": 0.034,
+      "detail": "Expected empty start_dates"
+    },
+    {
+      "id": "req_01",
+      "category": "Requirements",
+      "label": "ITAR flagged as work_authorization",
+      "passed": true,
+      "latency_ms": 0.26,
+      "detail": "Expected work_authorization"
+    },
+    {
+      "id": "req_02",
+      "category": "Requirements",
+      "label": "PhD alternative marked alternative",
+      "passed": true,
+      "latency_ms": 0.045,
+      "detail": "Expected alternative"
+    },
+    {
+      "id": "req_03",
+      "category": "Requirements",
+      "label": "Preferred PhD marked preferred",
+      "passed": true,
+      "latency_ms": 0.019,
+      "detail": "Expected preferred"
+    },
+    {
+      "id": "req_04",
+      "category": "Requirements",
+      "label": "Active enrollment detected",
+      "passed": true,
+      "latency_ms": 0.031,
+      "detail": "Expected enrollment"
+    },
+    {
+      "id": "req_05",
+      "category": "Requirements",
+      "label": "Graduation window detected",
+      "passed": true,
+      "latency_ms": 0.03,
+      "detail": "Expected graduation_window"
+    },
+    {
+      "id": "req_06",
+      "category": "Requirements",
+      "label": "Neutral text stays unknown",
+      "passed": true,
+      "latency_ms": 0.024,
+      "detail": "Expected unknown"
+    },
+    {
+      "id": "loc_01",
+      "category": "Location",
+      "label": "San Francisco, CA parsed as US CA",
+      "passed": true,
+      "latency_ms": 2.197,
+      "detail": "Expected is_us=True, CA, remote=False"
+    },
+    {
+      "id": "loc_02",
+      "category": "Location",
+      "label": "Washington, DC not confused with WA state",
+      "passed": true,
+      "latency_ms": 0.098,
+      "detail": "Expected DC only"
+    },
+    {
+      "id": "loc_03",
+      "category": "Location",
+      "label": "Remote US sets remote=True",
+      "passed": true,
+      "latency_ms": 3.577,
+      "detail": "Expected is_us=True, remote=True"
+    },
+    {
+      "id": "loc_04",
+      "category": "Location",
+      "label": "London, UK classified foreign",
+      "passed": true,
+      "latency_ms": 0.4,
+      "detail": "Expected is_us=False"
+    },
+    {
+      "id": "loc_05",
+      "category": "Location",
+      "label": "Toronto, ON, CA not confused with California",
+      "passed": true,
+      "latency_ms": 0.349,
+      "detail": "Expected is_us=False, no CA"
+    },
+    {
+      "id": "loc_06",
+      "category": "Location",
+      "label": "Bare Remote stays is_us=None",
+      "passed": true,
+      "latency_ms": 0.324,
+      "detail": "Expected is_us=None, remote=True"
+    },
+    {
+      "id": "cat_01",
+      "category": "Categories",
+      "label": "AI Platform SWE gets multi-label",
+      "passed": true,
+      "latency_ms": 0.054,
+      "detail": "Expected software + ai_ml"
+    },
+    {
+      "id": "cat_02",
+      "category": "Categories",
+      "label": "Data Analyst matched cleanly",
+      "passed": true,
+      "latency_ms": 0.088,
+      "detail": "Expected data_analysis"
+    },
+    {
+      "id": "cat_03",
+      "category": "Categories",
+      "label": "Data Engineer matched cleanly",
+      "passed": true,
+      "latency_ms": 0.063,
+      "detail": "Expected data_engineering"
+    },
+    {
+      "id": "cat_04",
+      "category": "Categories",
+      "label": "SRE mapped to devops_cloud",
+      "passed": true,
+      "latency_ms": 0.08,
+      "detail": "Expected devops_cloud"
+    },
+    {
+      "id": "cat_05",
+      "category": "Categories",
+      "label": "Security Engineer matched",
+      "passed": true,
+      "latency_ms": 0.039,
+      "detail": "Expected security"
+    },
+    {
+      "id": "cat_06",
+      "category": "Categories",
+      "label": "Email word does not trigger ai_ml",
+      "passed": true,
+      "latency_ms": 0.035,
+      "detail": "Expected empty set"
+    }
+  ]
+}
