@@ -34,9 +34,19 @@ def norm_slug(ats, slug):
 
 def slug_from_url(url):
     u = urlparse(url if "://" in url else "https://" + url)
-    if (u.hostname or "").lower() in ("amazon.jobs", "www.amazon.jobs"):
+    host = (u.hostname or "").lower()
+    if host in ("amazon.jobs", "www.amazon.jobs"):
         return "amazon", "amazon"
-    ats = CC_HOSTS.get((u.hostname or "").lower())
+    if re.match(r"^[a-z0-9-]+\.wd\d+\.myworkdayjobs\.com$", host):
+        parts = [p for p in u.path.split("/") if p]
+        if parts and re.match(r"^[a-z]{2}(?:-[A-Z]{2})?$", parts[0]):
+            parts = parts[1:]
+        site = parts[0] if parts else None
+        tenant = host.split(".")[0]
+        if site and re.match(r"^[A-Za-z0-9_-]{1,120}$", site):
+            return "workday", f"{tenant}|{site}|{host}"
+        return None, None
+    ats = CC_HOSTS.get(host)
     if not ats:
         return None, None
     parts = [p for p in u.path.split("/") if p]

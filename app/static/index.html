@@ -6,267 +6,364 @@
     <meta name="theme-color" content="#ffffff" />
     <meta
       name="description"
-      content="Find fresh US job opportunities from company careers pages. Search by role, company, state, and experience level."
+      content="Find fresh US job opportunities straight from company careers pages. Direct apply links, salary & sponsorship evidence, and private application sync."
     />
-    <title>JobRadar · Find your next opportunity</title>
-    <link rel="stylesheet" href="/static/styles.css?v=5" />
-    <script src="/static/app.js?v=6" defer></script>
+    <title>JobRadar · Fresh US Jobs &amp; Direct Career Links</title>
+    <link rel="stylesheet" href="/static/styles.css?v=7" />
+    <script src="/static/app.js?v=7" defer></script>
   </head>
   <body>
     <a class="skip-link" href="#results">Skip to jobs</a>
     <header class="site-header">
       <div class="shell header-inner">
-        <a class="brand" href="/" aria-label="JobRadar home"
-          ><span class="brand-mark" aria-hidden="true"><span></span></span
-          >JobRadar<span class="brand-period">.</span></a
-        >
+        <a class="brand" href="/" aria-label="JobRadar home">
+          <span class="brand-mark" aria-hidden="true"><span></span></span>
+          JobRadar<span class="brand-period">.</span>
+        </a>
+        <nav class="main-nav" aria-label="Primary views">
+          <button type="button" class="nav-tab active" data-tab="jobs" aria-selected="true">Jobs</button>
+          <button type="button" class="nav-tab" data-tab="coverage" aria-selected="false">Coverage &amp; Stats</button>
+          <button type="button" class="nav-tab" data-tab="evals" aria-selected="false">Quality &amp; Evals</button>
+        </nav>
         <div class="header-right">
-          <span class="nav-label">Find your next opportunity</span
-          ><span class="connection" role="status"
-            ><span class="dot" id="dot"></span
-            ><span id="livetxt">Connecting</span></span
-          >
+          <button type="button" class="refresh-btn" id="refresh-btn" title="Refresh job boards">↻ Refresh</button>
+          <span class="connection" role="status">
+            <span class="dot" id="dot"></span>
+            <span id="livetxt">Connecting</span>
+          </span>
         </div>
       </div>
     </header>
+
     <main class="shell">
-      <section class="hero" aria-labelledby="hero-title">
-        <div class="hero-copy">
-          <span class="eyebrow"
-            ><span aria-hidden="true">✦</span> A little earlier. A step
-            ahead.</span
-          >
-          <h1 id="hero-title">
-            Big possibilities.<br /><span>Fresh opportunities.</span>
-          </h1>
-          <p>
-            Find your next role, straight from company careers pages.<br
-              class="desktop-break"
-            />
-            Less noise. More time to make your move.
+      <!-- JOBS TAB -->
+      <section id="tab-jobs" class="tab-panel active" aria-labelledby="hero-title">
+        <section class="hero">
+          <div class="hero-copy">
+            <span class="eyebrow"><span aria-hidden="true">✦</span> Straight from company careers pages</span>
+            <h1 id="hero-title">Apply earlier.<br /><span>Skip the aggregators.</span></h1>
+            <p>
+              Fresh US roles collected directly from Greenhouse, Lever, Ashby, SmartRecruiters,
+              Amazon, and Workday—with salary, visa, and requirement evidence.
+            </p>
+            <p class="hero-freshness" id="last-updated-note"></p>
+          </div>
+          <div class="metrics" aria-label="JobRadar live metrics">
+            <div class="metric">
+              <span class="metric-icon" aria-hidden="true">↗</span>
+              <strong id="stat-jobs">—</strong>
+              <span>US jobs indexed</span>
+            </div>
+            <div class="metric">
+              <span class="metric-icon" aria-hidden="true">▦</span>
+              <strong id="stat-companies">—</strong>
+              <span>Verified companies</span>
+            </div>
+            <div class="metric">
+              <span class="metric-icon" aria-hidden="true">◒</span>
+              <strong id="stat-salary">—</strong>
+              <span>Salary disclosed</span>
+            </div>
+            <div class="metric">
+              <span class="metric-icon" aria-hidden="true">✓</span>
+              <strong id="stat-eval">—</strong>
+              <span>Eval accuracy</span>
+            </div>
+          </div>
+        </section>
+
+        <div class="workspace">
+          <aside class="sidebar" aria-label="Job search filters">
+            <details class="filter-panel" id="filter-panel" open>
+              <summary>
+                <span>Refine your search</span>
+                <span class="filter-count" id="filter-count">Filters</span>
+                <span class="chevron" aria-hidden="true">⌄</span>
+              </summary>
+              <div class="filter-inner">
+                <div class="filter-heading">
+                  <h2>Filters</h2>
+                  <button class="text-button" type="button" id="clear">Reset all</button>
+                </div>
+                <form id="f">
+                  <div class="filter-group">
+                    <div class="field">
+                      <label for="q">Role or keyword <kbd>/</kbd></label>
+                      <div class="search-input">
+                        <span aria-hidden="true">⌕</span>
+                        <input id="q" type="search" name="q" placeholder="e.g. software engineer" autocomplete="off" />
+                      </div>
+                    </div>
+                    <div class="field">
+                      <label for="company">Company</label>
+                      <input id="company" type="search" name="company" placeholder="Search companies" list="companies" autocomplete="off" />
+                      <datalist id="companies"></datalist>
+                    </div>
+                    <div class="field">
+                      <label for="category">Job category</label>
+                      <select id="category" name="category">
+                        <option value="">All job categories</option>
+                      </select>
+                    </div>
+                    <div class="field">
+                      <label for="level">Experience level</label>
+                      <select id="level" name="level">
+                        <option value="">All experience levels</option>
+                        <option value="entry_body">Entry evidence in description</option>
+                        <option value="newgrad">New grad / entry level</option>
+                        <option value="intern">Internships</option>
+                      </select>
+                    </div>
+                    <div class="field">
+                      <label for="state">Location (US state)</label>
+                      <select id="state" name="state">
+                        <option value="">All US states</option>
+                      </select>
+                    </div>
+                    <div class="field">
+                      <label for="hours">Discovered within</label>
+                      <select id="hours" name="hours">
+                        <option value="1">Last hour</option>
+                        <option value="24" selected>Last 24 hours</option>
+                        <option value="168">Last 7 days</option>
+                        <option value="720">Last 30 days</option>
+                        <option value="2160">Last 90 days</option>
+                      </select>
+                    </div>
+                    <div class="field">
+                      <label for="sort">Sort order</label>
+                      <select id="sort" name="sort">
+                        <option value="newest_discovered">Newest discovered</option>
+                        <option value="newest_posted">Newest posted</option>
+                        <option value="highest_pay">Highest disclosed pay</option>
+                      </select>
+                    </div>
+                    <label class="toggle-row" for="remote">
+                      <span><strong>Remote only</strong><small>Show remote-friendly roles</small></span>
+                      <input id="remote" type="checkbox" name="remote" />
+                      <span class="toggle" aria-hidden="true"></span>
+                    </label>
+                  </div>
+
+                  <div class="filter-group">
+                    <h3 class="group-title">Compensation &amp; Visa</h3>
+                    <div class="field">
+                      <label for="sponsorship">Visa sponsorship evidence</label>
+                      <select id="sponsorship" name="sponsorship">
+                        <option value="">All postings</option>
+                        <option value="exclude_denied">Exclude denials (keep unknown)</option>
+                        <option value="offered">Explicitly offered</option>
+                        <option value="not_offered">Not offered</option>
+                        <option value="unknown">Unknown</option>
+                        <option value="conflicting">Conflicting statements</option>
+                      </select>
+                    </div>
+                    <label class="check-row"><input type="checkbox" name="salary_disclosed" /> <span>Salary disclosed</span></label>
+                    <label class="check-row"><input type="checkbox" name="opt_mentioned" /> <span>OPT / CPT mentioned</span></label>
+                    <label class="check-row"><input type="checkbox" name="sponsor_history_only" /> <span>Recorded sponsor history only</span></label>
+                    <div class="field">
+                      <label for="min_comp">Pay floor (max offered, USD)</label>
+                      <div class="inline-pair">
+                        <input type="number" min="0" step="any" name="min_comp" id="min_comp" placeholder="e.g. 70000" />
+                        <select name="comp_interval" id="comp_interval" aria-label="Pay period">
+                          <option value="year">/ year</option>
+                          <option value="hour">/ hour</option>
+                        </select>
+                      </div>
+                      <small>Unknown currency/period stays visible for review.</small>
+                    </div>
+                  </div>
+
+                  <div class="filter-group">
+                    <h3 class="group-title">Screening &amp; Applications</h3>
+                    <div class="field">
+                      <label for="requirement">Requirement mention</label>
+                      <select id="requirement" name="requirement">
+                        <option value="">All postings</option>
+                        <option value="experience">Experience requirements</option>
+                        <option value="doctoral_degree">PhD mentions</option>
+                        <option value="work_authorization">Authorization restrictions</option>
+                        <option value="enrollment">Enrollment requirements</option>
+                        <option value="graduation_window">Graduation windows</option>
+                      </select>
+                    </div>
+                    <div class="field">
+                      <label for="available_from">Available to start from</label>
+                      <input type="date" name="available_from" id="available_from" />
+                    </div>
+                    <div class="field">
+                      <label for="applied">Application status</label>
+                      <select name="applied" id="applied">
+                        <option value="all">All jobs</option>
+                        <option value="exclude">Not yet applied</option>
+                        <option value="only">Already applied</option>
+                      </select>
+                    </div>
+                    <label class="check-row"><input type="checkbox" name="reactivated_only" /> <span>Seen active again only</span></label>
+                  </div>
+                </form>
+
+                <details class="sync-box">
+                  <summary>Private application sync</summary>
+                  <div class="sync-inner">
+                    <div class="field">
+                      <label for="workspace-token">Existing workspace token</label>
+                      <input type="password" id="workspace-token" autocomplete="off" placeholder="Paste private sync token" />
+                    </div>
+                    <div class="sync-actions">
+                      <button type="button" class="btn-small" id="workspace-connect">Connect</button>
+                      <button type="button" class="btn-small" id="workspace-copy">Copy token</button>
+                      <button type="button" class="btn-small" id="apps-export">Export CSV</button>
+                    </div>
+                    <p id="workspace-status" role="status">
+                      Mark any job applied to create a private workspace. Keep its token secret.
+                    </p>
+                  </div>
+                </details>
+              </div>
+            </details>
+          </aside>
+
+          <section class="results" id="results" aria-labelledby="results-title">
+            <div class="results-header">
+              <div>
+                <span class="eyebrow">Direct career links</span>
+                <h2 id="results-title">Explore opportunities</h2>
+              </div>
+              <div class="results-actions">
+                <button type="button" class="btn-outline" id="copy-search-url">Copy link</button>
+                <button type="button" class="btn-outline" id="export-csv">Export CSV</button>
+              </div>
+            </div>
+
+            <div class="quick-filters" aria-label="Popular categories">
+              <button type="button" class="chip active" data-category="" aria-pressed="true">All roles</button>
+              <button type="button" class="chip" data-category="software" aria-pressed="false">Software eng</button>
+              <button type="button" class="chip" data-category="ai_ml" aria-pressed="false">AI / ML</button>
+              <button type="button" class="chip" data-category="data_analysis" aria-pressed="false">Data analysis</button>
+              <button type="button" class="chip" data-category="data_science" aria-pressed="false">Data science</button>
+              <button type="button" class="chip" data-category="data_engineering" aria-pressed="false">Data eng</button>
+              <button type="button" class="chip" data-category="product" aria-pressed="false">Product</button>
+            </div>
+
+            <div id="active-pills" class="active-pills" aria-label="Active filters"></div>
+
+            <div class="results-meta">
+              <span id="result-count" role="status">Finding opportunities…</span>
+              <span class="us-label">US opportunities · <span id="stat-new-inline">—</span> in 24h</span>
+            </div>
+
+            <p class="coverage-notice" id="coverage" role="status" hidden></p>
+            <p class="error-notice" id="error" role="alert" hidden></p>
+
+            <div id="empty" class="empty-state" hidden>
+              <span class="empty-icon" aria-hidden="true">⌕</span>
+              <h3>No matching roles right now</h3>
+              <p>Try widening the discovery window to 7 or 30 days, removing a filter, or checking company coverage.</p>
+              <button class="button" id="empty-reset" type="button">Clear filters</button>
+            </div>
+
+            <ul class="job-list" id="list" aria-label="Job opportunities"></ul>
+            <button class="button load-more" id="more" type="button" hidden>
+              Load more opportunities <span aria-hidden="true">↓</span>
+            </button>
+            <p class="results-note">
+              Times show when JobRadar discovered a role, not necessarily original publication.
+              Evidence highlights are extracted from postings and are not immigration or eligibility guarantees.
+            </p>
+          </section>
+        </div>
+      </section>
+
+      <!-- COVERAGE & STATS TAB -->
+      <section id="tab-coverage" class="tab-panel" hidden aria-labelledby="coverage-title">
+        <div class="page-head">
+          <span class="eyebrow">Live pipeline health</span>
+          <h2 id="coverage-title">Coverage &amp; Statistics</h2>
+          <p>Real-time breakdown of indexed employers, ATS platforms, US states, and evidence coverage.</p>
+        </div>
+        <div class="kpi-grid" id="coverage-kpis"></div>
+        <div class="analytics-grid">
+          <div class="card">
+            <h3>Jobs by ATS Provider</h3>
+            <div id="ats-chart" class="bar-chart"></div>
+          </div>
+          <div class="card">
+            <h3>Top US Hiring States (Last 7 Days)</h3>
+            <div id="states-chart" class="bar-chart"></div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-head-inline">
+            <h3>Check Company Coverage</h3>
+            <input type="search" id="coverage-lookup" placeholder="Type a company name (e.g. Stripe, Amazon)…" autocomplete="off" />
+          </div>
+          <div id="coverage-table-wrap" class="table-wrap">
+            <p class="muted-note">Search any company above to verify indexing status, ATS source, and active job count.</p>
+          </div>
+        </div>
+        <div class="card caveat-card">
+          <h3>Freshness &amp; Methodology</h3>
+          <p id="latency-note">Loading detection metrics…</p>
+          <p class="muted-note">
+            Source polling runs continuously in Docker Compose or single-container deployments, and on an hourly
+            schedule in serverless snapshot mode. Unknown locations or missing descriptions are never silently invented.
           </p>
         </div>
-        <div class="metrics" aria-label="JobRadar coverage">
-          <div class="metric">
-            <span class="metric-icon" aria-hidden="true">↗</span
-            ><strong id="stat-jobs">—</strong><span>US jobs indexed</span>
+      </section>
+
+      <!-- QUALITY & EVALS TAB -->
+      <section id="tab-evals" class="tab-panel" hidden aria-labelledby="evals-title">
+        <div class="page-head">
+          <span class="eyebrow">Automated regression benchmark</span>
+          <h2 id="evals-title">Quality &amp; Evals</h2>
+          <p>Every parser change is checked against labeled test cases covering salary, visa/OPT, entry-level, requirements, location, and categories.</p>
+        </div>
+        <div class="kpi-grid" id="evals-kpis"></div>
+        <div class="card">
+          <h3>Accuracy by Category</h3>
+          <div id="evals-chart" class="bar-chart"></div>
+        </div>
+        <div class="card">
+          <div class="card-head-inline">
+            <h3>Benchmark Cases</h3>
+            <select id="evals-filter" aria-label="Filter eval cases">
+              <option value="">All categories</option>
+            </select>
           </div>
-          <div class="metric">
-            <span class="metric-icon" aria-hidden="true">▦</span
-            ><strong id="stat-companies">—</strong
-            ><span>Companies covered</span>
-          </div>
-          <div class="metric">
-            <span class="metric-icon" aria-hidden="true">✧</span
-            ><strong id="stat-new">—</strong><span>Found in the last 24h</span>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr><th>ID</th><th>Category</th><th>Test Case</th><th>Status</th><th>Latency</th></tr>
+              </thead>
+              <tbody id="evals-tbody"></tbody>
+            </table>
           </div>
         </div>
       </section>
-      <div class="workspace">
-        <aside class="sidebar" aria-label="Job search filters">
-          <details class="filter-panel" id="filter-panel" open>
-            <summary>
-              <span>Refine your search</span
-              ><span class="filter-count" id="filter-count">Filters</span
-              ><span class="chevron" aria-hidden="true">⌄</span>
-            </summary>
-            <div class="filter-inner">
-              <div class="filter-heading">
-                <h2>Make it your search</h2>
-                <button class="text-button" type="button" id="clear">
-                  Reset
-                </button>
-              </div>
-              <form id="f">
-                <div class="field">
-                  <label for="q">Role or keyword</label>
-                  <div class="search-input">
-                    <span aria-hidden="true">⌕</span
-                    ><input
-                      id="q"
-                      type="search"
-                      name="q"
-                      placeholder="e.g. software engineer"
-                      autocomplete="off"
-                    />
-                  </div>
-                </div>
-                <div class="field">
-                  <label for="company">Company</label
-                  ><input
-                    id="company"
-                    type="search"
-                    name="company"
-                    placeholder="Search companies"
-                    list="companies"
-                    autocomplete="off"
-                  /><datalist id="companies"></datalist>
-                </div>
-                <div class="field">
-                  <label for="category">Job category</label
-                  ><select id="category" name="category">
-                    <option value="">All job categories</option>
-                  </select>
-                </div>
-                <div class="field">
-                  <label for="level">Experience level</label
-                  ><select id="level" name="level">
-                    <option value="">All experience levels</option>
-                    <option value="entry_body">Entry evidence in description</option>
-                    <option value="newgrad">New grad / entry level</option>
-                    <option value="intern">Internships</option>
-                  </select>
-                </div>
-                <div class="field">
-                  <label for="state">Location</label
-                  ><select id="state" name="state">
-                    <option value="">All US states</option>
-                  </select>
-                </div>
-                <div class="field">
-                  <label for="hours">Discovered within</label
-                  ><select id="hours" name="hours">
-                    <option value="1">Last hour</option>
-                    <option value="24" selected>Last 24 hours</option>
-                    <option value="168">Last 7 days</option>
-                    <option value="720">Last 30 days</option>
-                  </select>
-                </div>
-                <label class="remote-option" for="remote"
-                  ><span
-                    ><strong>Remote opportunities</strong
-                    ><small>Show remote roles only</small></span
-                  ><input id="remote" type="checkbox" name="remote" /><span
-                    class="toggle"
-                    aria-hidden="true"
-                  ></span
-                ></label>
-                <div class="field"><label for="sponsorship">Visa sponsorship evidence</label>
-                  <select id="sponsorship" name="sponsorship"><option value="">All postings</option>
-                    <option value="exclude_denied">Exclude explicit denials (keeps unknown)</option>
-                    <option value="offered">Explicitly offered</option><option value="not_offered">Not offered</option>
-                    <option value="unknown">Unknown</option><option value="conflicting">Conflicting statements</option>
-                  </select></div>
-                <label><input type="checkbox" name="salary_disclosed" /> Salary disclosed (fixed or range)</label>
-                <label><input type="checkbox" name="opt_mentioned" /> OPT / CPT mentioned (check eligibility)</label>
-                <div class="field"><label for="requirement">Review description requirements</label>
-                  <select id="requirement" name="requirement"><option value="">All postings</option>
-                    <option value="experience">Experience requirements</option><option value="doctoral_degree">PhD mentions</option>
-                    <option value="work_authorization">Authorization restrictions</option><option value="enrollment">Enrollment</option>
-                    <option value="graduation_window">Graduation windows</option></select></div>
-                <div class="field"><label for="applied">Applications</label><select name="applied" id="applied">
-                  <option value="all">All jobs</option><option value="exclude">Not yet applied</option>
-                  <option value="only">Already applied</option></select></div>
-                <div class="field"><label for="min_comp">Pay floor (maximum offered)</label>
-                  <input type="number" min="0" step="any" name="min_comp" id="min_comp" placeholder="e.g. 70000" /></div>
-                <div class="field"><label for="comp_interval">Pay period · USD only</label><select name="comp_interval" id="comp_interval">
-                  <option value="year">Per year</option><option value="hour">Per hour</option></select>
-                  <small>Unknown currency or period stays visible for review.</small></div>
-                <div class="field"><label for="available_from">Available to start from</label>
-                  <input type="date" name="available_from" id="available_from" />
-                  <small>Unstated dates stay visible. Month-only dates need confirmation.</small></div>
-                <label><input type="checkbox" name="sponsor_history_only" /> Recorded sponsor history only</label>
-                <label><input type="checkbox" name="reactivated_only" /> Seen active again only</label>
-              </form>
-              <details><summary>Sync private application history</summary>
-                <div class="field"><label for="workspace-token">Existing workspace token</label>
-                  <input type="password" id="workspace-token" autocomplete="off" placeholder="Paste your private sync token" /></div>
-                <button type="button" id="workspace-connect">Connect workspace</button>
-                <button type="button" id="workspace-copy">Copy sync token</button>
-                <p id="workspace-status" role="status">Mark a role applied to create your private workspace. Share its token only with your own tools.</p>
-              </details>
-            </div>
-          </details>
-          <div class="sidebar-note">
-            <span aria-hidden="true">◎</span>
-            <p>
-              A clearer view of the job market.<br /><strong
-                >Always apply with the company.</strong
-              >
-            </p>
-          </div>
-        </aside>
-        <section class="results" id="results" aria-labelledby="results-title">
-          <div class="results-header">
-            <div>
-              <span class="eyebrow">Your next chapter</span>
-              <h2 id="results-title">Explore opportunities</h2>
-            </div>
-            <span class="sort-label"
-              >Newest discoveries first <span aria-hidden="true">↓</span></span
-            >
-          </div>
-          <div class="quick-filters" aria-label="Popular categories">
-            <button
-              type="button"
-              class="chip active"
-              data-category=""
-              aria-pressed="true"
-            >
-              All roles</button
-            ><button
-              type="button"
-              class="chip"
-              data-category="software"
-              aria-pressed="false"
-            >
-              Software engineering</button
-            ><button
-              type="button"
-              class="chip"
-              data-category="ai_ml"
-              aria-pressed="false"
-            >
-              AI / ML</button
-            ><button
-              type="button"
-              class="chip"
-              data-category="data_analysis"
-              aria-pressed="false"
-            >
-              Data analysis</button
-            ><button
-              type="button"
-              class="chip"
-              data-category="data_science"
-              aria-pressed="false"
-            >
-              Data science
-            </button>
-          </div>
-          <div class="results-meta">
-            <span id="result-count" role="status">Finding opportunities…</span
-            ><span class="us-label">US opportunities</span>
-          </div>
-          <p class="coverage-notice" id="coverage" role="status" hidden></p>
-          <p class="error-notice" id="error" role="alert" hidden></p>
-          <div id="empty" class="empty-state" hidden>
-            <span class="empty-icon" aria-hidden="true">⌕</span>
-            <h3>A fresh start for your search</h3>
-            <p>
-              No indexed jobs match these filters. Try another category, a wider
-              time window, or check coverage in the Company field.
-            </p>
-            <button class="button" id="empty-reset" type="button">
-              Clear filters
-            </button>
-          </div>
-          <ul class="job-list" id="list" aria-label="Job opportunities"></ul>
-          <button class="button load-more" id="more" type="button" hidden>
-            Explore more opportunities <span aria-hidden="true">↓</span>
-          </button>
-          <p class="results-note">
-            Times show when JobRadar found a role, not necessarily when it was
-            posted. Coverage is still growing.
-          </p>
-        </section>
-      </div>
+
       <footer class="site-footer">
-        <a class="brand footer-brand" href="/"
-          >JobRadar<span class="brand-period">.</span></a
-        ><span>A better beginning to your job search.</span
-        ><a href="#hero-title">Back to top ↑</a>
+        <a class="brand footer-brand" href="/">JobRadar<span class="brand-period">.</span></a>
+        <span>Direct career links · Zero paid API keys · Built for faster applying.</span>
+        <a href="#top" id="back-to-top">Back to top ↑</a>
       </footer>
     </main>
+
+    <!-- JOB DETAIL DRAWER -->
+    <div class="drawer-backdrop" id="drawer-backdrop" hidden></div>
+    <aside class="drawer" id="drawer" role="dialog" aria-modal="true" aria-labelledby="drawer-title" hidden>
+      <div class="drawer-head">
+        <div>
+          <span class="eyebrow" id="drawer-company">Company</span>
+          <h2 id="drawer-title">Job Title</h2>
+        </div>
+        <button type="button" class="drawer-close" id="drawer-close" aria-label="Close job details">×</button>
+      </div>
+      <div class="drawer-body" id="drawer-body"></div>
+      <div class="drawer-foot" id="drawer-foot"></div>
+    </aside>
+
+    <!-- TOAST -->
+    <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
   </body>
 </html>

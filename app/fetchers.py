@@ -1,6 +1,6 @@
 from datetime import UTC, datetime
 
-from app.career_fetchers import amazon, smartrecruiters
+from app.career_fetchers import amazon, smartrecruiters, workday
 
 
 def _ms(ms):
@@ -43,4 +43,4 @@ def ashby(client, slug):
     } for j in r.json().get("jobs", [])]
 
 FETCHERS = {"greenhouse": greenhouse, "lever": lever, "ashby": ashby,
-            "amazon": amazon, "smartrecruiters": smartrecruiters}
+            "amazon": amazon, "smartrecruiters": smartrecruiters, "workday": workday}

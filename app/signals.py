@@ -5,8 +5,41 @@ import re
 from app.entry_level import classify
 from app.requirements import screen
 
+_INTERVAL_MAP = {
+    'hr': 'hour', 'hrs': 'hour', 'hour': 'hour', 'hourly': 'hour',
+    'yr': 'year', 'yrs': 'year', 'year': 'year', 'yearly': 'year',
+    'annual': 'year', 'annually': 'year', 'annum': 'year',
+    'month': 'month', 'monthly': 'month', 'mo': 'month',
+}
 
-def enrich(raw, url):
+_BLOCK_TAG_RE = re.compile(r'<\s*/?\s*(?:p|li|ul|ol|div|br|tr|td|th|h[1-6]|section|article)\b[^>]*>', re.I)
+
+
+def _normalize_interval(value):
+    if not value:
+        return None
+    cleaned = str(value).strip().lower()
+    if cleaned in _INTERVAL_MAP:
+        return _INTERVAL_MAP[cleaned]
+    if cleaned in {'1 year', 'per year'}:
+        return 'year'
+    if cleaned in {'1 hour', 'per hour'}:
+        return 'hour'
+    if cleaned in {'1 month', 'per month'}:
+        return 'month'
+    return cleaned
+
+
+def _parse_amount(token, inherit_k=False):
+    raw = token.lower().replace(',', '').strip()
+    has_k = 'k' in raw
+    number = float(raw.replace('k', '').strip())
+    if has_k or inherit_k:
+        number *= 1000
+    return number
+
+
+def extract_plain_text(raw):
     parts = [raw.get(k, '') for k in ('content', 'descriptionPlain', 'descriptionBodyPlain',
              'description', 'additionalPlain', 'basic_qualifications', 'preferred_qualifications')]
     parts += [item.get('content', '') for item in raw.get('lists', [])]
@@ -15,67 +48,101 @@ def enrich(raw, url):
         parts += [detail.get(k, '') for k in ('content', 'descriptionPlain', 'description')]
     sections = (detail.get('jobAd') or {}).get('sections') or {}
     parts += [s.get('text', '') for s in sections.values() if isinstance(s, dict)]
-    text = html.unescape(html.unescape(' '.join(p for p in parts if isinstance(p, str))))
+    text = html.unescape(html.unescape('\n'.join(p for p in parts if isinstance(p, str))))
+    text = _BLOCK_TAG_RE.sub('\n', text)
     text = re.sub(r'<[^>]+>', ' ', text)
-    text = re.sub(r'\s+', ' ', text).strip()
-    sentences = re.split(r'(?<=[.!?;])\s+', text)
-    training = r'\b(?:OPT|CPT)\b|(?:optional|curricular) practical training'
-    evidence = [s[:700] for s in sentences if re.search(r'sponsor|\bH-?1B\b|' + training, s, re.I)]
-    denial = (r"\b(no|not|cannot|unable|without|won.t)\b.{0,65}sponsor"
-              r"|sponsor.{0,45}\b(not available|not provided)\b")
-    offer = (r"\b(offer|provide|available|will|can)\b.{0,35}(visa |immigration )?sponsorship"
-             r"|sponsorship.{0,25}\b(available|provided)\b")
-    negative = any(re.search(denial, s, re.I) for s in evidence)
-    positive = any(re.search(offer, s, re.I) and not re.search(denial, s, re.I) for s in evidence)
+    lines = [re.sub(r'[ \t]+', ' ', line).strip() for line in text.splitlines()]
+    return '\n'.join(line for line in lines if line)
+
+
+def enrich(raw, url):
+    text = extract_plain_text(raw)
+    flat_text = re.sub(r'\s+', ' ', text).strip()
+    sentences = [s.strip() for s in re.split(r'(?<=[.!?;])\s+|\n+', text) if s.strip()]
+
+    # Case-sensitive acronyms prevent "opt-in" / "opt out" / "opt to" false positives.
+    training_re = re.compile(r'\b(?:OPT|CPT)\b|(?:optional|curricular) practical training')
+    training_phrase_re = re.compile(r'(?:optional|curricular) practical training', re.I)
+    sponsor_re = re.compile(r'sponsor|\bH-?1B\b', re.I)
+
+    def _mentions_training(value):
+        return bool(training_re.search(value) or training_phrase_re.search(value))
+
+    evidence = [s[:700] for s in sentences if sponsor_re.search(s) or _mentions_training(s)]
+    denial = (r"\b(no|not|cannot|unable|without|won['’]?t|don['’]?t|do not|does not|incapable of)\b.{0,65}sponsor"
+              r"|sponsor(?:ship|ing)?.{0,45}\b(not available|not provided|not offered|unavailable)\b")
+    no_need = r"\bno\s+(?:visa\s+)?sponsorship\s+(?:is\s+)?required\b"
+    offer = (
+        r"\b(offer|offers|provide|provides|available|will|can|supports?|accepts?)\b"
+        r".{0,35}(?:visa |immigration |h-?1b )?sponsorship"
+        r"|\bwe\s+sponsor\b|\bsponsors?\s+h-?1b\b"
+        r"|sponsorship.{0,25}\b(available|provided|offered)\b"
+    )
+
+    negative = any(re.search(denial, s, re.I) and not re.search(no_need, s, re.I) for s in evidence)
+    positive = any(
+        re.search(offer, s, re.I) and not (re.search(denial, s, re.I) and not re.search(no_need, s, re.I))
+        for s in evidence
+    )
     status = ('conflicting' if negative and positive else 'not_offered' if negative
               else 'offered' if positive else 'unknown')
+
     salaries = []
     comp = raw.get('compensation') or {}
     for item in comp.get('summaryComponents', []):
         if item.get('compensationType') == 'Salary':
             salaries.append({'min': item.get('minValue'), 'max': item.get('maxValue'),
-                             'currency': item.get('currencyCode'), 'interval': item.get('interval'),
+                             'currency': item.get('currencyCode'),
+                             'interval': _normalize_interval(item.get('interval')),
                              'source': 'structured'})
     salary_evidence = []
     pay_pattern = (r'\$\s*([\d,]+(?:\.\d+)?\s*[kK]?)\s*(?:-|–|—|to)\s*\$?\s*'
                    r'([\d,]+(?:\.\d+)?\s*[kK]?)(?:\s*(?:USD|per|/|a)?\s*'
-                   r'(hour|hr|year|annum|annually|annual|month))?')
+                   r'(hour|hourly|hr|hrs|year|yearly|yr|yrs|annum|annually|annual|month|monthly|mo))?')
     range_spans = []
-    for match in re.finditer(pay_pattern, text):
+    for match in re.finditer(pay_pattern, flat_text, re.I):
         range_spans.append(match.span())
-        context = text[max(0, match.start()-100):match.end()+100]
-        if not re.search(r'pay|salary|compensation|base|hour|annual|year', context, re.I):
+        context = flat_text[max(0, match.start()-100):match.end()+100]
+        if not re.search(r'pay|salary|compensation|base|hour|annual|year|wage|range', context, re.I):
             continue
-        def amount(value):
-            number = float(value.lower().replace(',', '').replace('k', '').strip())
-            return number * (1000 if 'k' in value.lower() else 1)
-        lo, hi = amount(match[1]), amount(match[2])
+        hi_has_k = 'k' in match[2].lower()
+        lo_has_k = 'k' in match[1].lower()
+        lo_raw = _parse_amount(match[1])
+        hi = _parse_amount(match[2])
+        inherit = hi_has_k and not lo_has_k and lo_raw < 1000 and lo_raw * 1000 <= hi
+        lo = _parse_amount(match[1], inherit_k=True) if inherit else lo_raw
         if lo <= hi and hi > 0:
-            currency = 'USD' if 'USD' in match[0] or 'United States' in text else None
+            has_usd = 'USD' in match[0].upper() or 'USD' in context.upper() or 'United States' in flat_text
+            currency = 'USD' if has_usd else None
             salaries.append({'min': lo, 'max': hi, 'currency': currency,
-                             'interval': match[3], 'source': 'posting_text'})
-            salary_evidence.append(text[max(0, match.start()-80):match.end()+80])
+                             'interval': _normalize_interval(match[3]), 'source': 'posting_text'})
+            salary_evidence.append(context)
+
     fixed_pattern = r'\$\s*([\d,]+(?:\.\d+)?\s*[kK]?)(?![\d,])'
-    for match in re.finditer(fixed_pattern, text):
+    for match in re.finditer(fixed_pattern, flat_text):
         if any(start <= match.start() < end for start, end in range_spans):
             continue
-        context = text[max(0, match.start()-90):match.end()+90]
-        prefix = text[max(0, match.start()-65):match.start()]
-        suffix = text[match.end():match.end()+60]
+        context = flat_text[max(0, match.start()-90):match.end()+90]
+        prefix_full = flat_text[max(0, match.start()-75):match.start()]
+        # Scope lookback to the current sentence/clause so an earlier bonus sentence does not hide base pay.
+        prefix = re.split(r'[.!?;]\s*', prefix_full)[-1]
+        suffix = flat_text[match.end():match.end()+60]
         # Require salary context; do not turn signing bonuses or benefits into base pay.
-        if not re.search(r'salary|base pay|compensation|hourly (?:rate|pay)|annual pay', prefix, re.I):
+        if not re.search(r'salary|base pay|compensation|hourly (?:rate|pay)|annual pay|starting pay', prefix, re.I):
             continue
-        if re.search(r'bonus|equity|stipend|allowance|reimbursement', prefix, re.I):
+        if re.search(r'bonus|equity|stipend|allowance|reimbursement|grant|commission', prefix, re.I):
             continue
-        value = float(match[1].lower().replace(',', '').replace('k', '').strip())
-        value *= 1000 if 'k' in match[1].lower() else 1
-        unit = re.search(r'\b(hour|hr|year|annum|annually|annual|month)\b', suffix, re.I)
+        value = _parse_amount(match[1])
+        unit_re = r'\b(hour|hourly|hr|hrs|year|yearly|yr|yrs|annum|annually|annual|month|monthly|mo)\b'
+        unit = re.search(unit_re, suffix, re.I)
         if not unit:
             unit = re.search(r'\b(hourly|annual|yearly|monthly)\b', prefix, re.I)
+        currency = 'USD' if 'USD' in context.upper() or 'United States' in flat_text else None
         salaries.append({'min': value, 'max': value, 'kind': 'fixed',
-                         'currency': 'USD' if 'USD' in context else None,
-                         'interval': unit[1].lower() if unit else None, 'source': 'posting_text'})
+                         'currency': currency,
+                         'interval': _normalize_interval(unit[1]) if unit else None, 'source': 'posting_text'})
         salary_evidence.append(context)
+
     unique_salaries, seen_salaries = [], set()
     for salary in salaries:
         key = tuple(salary.get(field) for field in ('min', 'max', 'currency', 'interval', 'kind', 'source'))
@@ -84,8 +151,9 @@ def enrich(raw, url):
             unique_salaries.append(salary)
     entry, starts = classify(text)
     return {'entry_level': entry, 'start_dates': starts, 'requirements': screen(text),
-            'salary': {'ranges': unique_salaries, 'evidence': salary_evidence[:8]},
+            'salary': {'ranges': unique_salaries, 'evidence': list(dict.fromkeys(salary_evidence))[:8]},
             'sponsorship': {'status': status, 'evidence': evidence[:8]},
-            'opt': {'mentioned': bool(re.search(training, text, re.I)),
+            'opt': {'mentioned': _mentions_training(text),
                     'status': 'unknown'}, 'source_url': url,
-            'description_available': bool(text)}
+            'description_available': bool(text),
+            'description_excerpt': flat_text[:1200] if flat_text else ''}

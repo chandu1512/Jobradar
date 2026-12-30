@@ -3,3 +3,8 @@ __pycache__/
 .env
 CLAUDE.local.md
 .ruff_cache/
+data/jobradar.db
+data/jobradar.db-wal
+data/jobradar.db-shm
+*.pyc
+.pytest_cache/

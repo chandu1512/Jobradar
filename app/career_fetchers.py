@@ -1,4 +1,5 @@
 """Additional public careers sources. Partial feeds must never close unseen jobs."""
+import re
 import time
 from datetime import UTC, datetime
 
@@ -77,3 +78,65 @@ def smartrecruiters(client, slug):
             return jobs
         time.sleep(0.2)
     raise ValueError('SmartRecruiters pagination exceeded safety bound')
+
+
+WORKDAY_HOST_RE = re.compile(r'^[a-z0-9-]+\.wd\d+\.myworkdayjobs\.com$')
+WORKDAY_PART_RE = re.compile(r'^[A-Za-z0-9_-]{1,120}$')
+
+
+def parse_workday_slug(slug):
+    """Parse 'tenant|site|host' into validated Workday CXS components."""
+    parts = [p.strip() for p in str(slug).split('|')]
+    if len(parts) != 3:
+        raise ValueError('Workday slug must be tenant|site|host')
+    tenant, site, host = parts[0], parts[1], parts[2].lower()
+    if not WORKDAY_PART_RE.match(tenant) or not WORKDAY_PART_RE.match(site) or not WORKDAY_HOST_RE.match(host):
+        raise ValueError('Invalid Workday board identifier')
+    return tenant, site, host
+
+
+def workday(client, slug, max_pages=10):
+    """Fetch public postings from Workday CXS search endpoint."""
+    tenant, site, host = parse_workday_slug(slug)
+    api_url = f'https://{host}/wday/cxs/{tenant}/{site}/jobs'
+    jobs, seen = PartialJobs(), set()
+    limit = 20
+    for page in range(max_pages):
+        offset = page * limit
+        response = client.post(
+            api_url,
+            json={'appliedFacets': {}, 'limit': limit, 'offset': offset, 'searchText': ''},
+            headers={'Accept': 'application/json', 'Content-Type': 'application/json'},
+        )
+        response.raise_for_status()
+        payload = response.json()
+        postings = payload.get('jobPostings')
+        if not isinstance(postings, list):
+            raise ValueError('Invalid Workday response')
+        for row in postings:
+            path = row.get('externalPath') or ''
+            if not path.startswith('/'):
+                continue
+            ext_id = path.rstrip('/').split('/')[-1] or path
+            if ext_id in seen:
+                continue
+            seen.add(ext_id)
+            url = f'https://{host}/en-US/{site}{path}'
+            jobs.append({
+                'ext_id': str(ext_id),
+                'title': row.get('title') or '',
+                'location': row.get('locationsText') or '',
+                'url': url,
+                'posted_at': None,
+                'raw': row,
+            })
+        if len(postings) < limit:
+            full = list(jobs)
+            return full
+        total = payload.get('total')
+        if isinstance(total, int) and offset + len(postings) >= total:
+            full = list(jobs)
+            return full
+        time.sleep(0.25)
+    return jobs
+

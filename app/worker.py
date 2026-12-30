@@ -11,9 +11,11 @@ from app.db import connect
 from app.fetchers import FETCHERS
 from app.hunt import canonical_url
 from app.location import from_raw
+from app.ratelimit import default_limiter
 from app.signals import enrich
 
 CONSUMER = os.getenv("HOSTNAME", socket.gethostname())
+CLAIM_IDLE_MS = int(os.getenv("WORKER_CLAIM_IDLE_MS", "600000"))
 
 UPSERT = """
 INSERT INTO jobs (company_id, ext_id, title, location, url, posted_at, discovered_live, raw,
@@ -22,6 +24,7 @@ VALUES (%(company_id)s, %(ext_id)s, %(title)s, %(location)s, %(url)s, %(posted_a
         %(is_us)s, %(states)s, %(remote)s, %(signals)s, %(previous)s, %(canonical_url)s)
 ON CONFLICT (company_id, ext_id) DO UPDATE
 SET canonical_url = EXCLUDED.canonical_url,
+    posted_at = COALESCE(EXCLUDED.posted_at, jobs.posted_at),
     reactivation_count = jobs.reactivation_count + CASE WHEN jobs.is_active THEN 0 ELSE 1 END,
     reactivated_at = CASE WHEN jobs.is_active THEN jobs.reactivated_at ELSE now() END,
     title = EXCLUDED.title, location = EXCLUDED.location, url = EXCLUDED.url,
@@ -38,6 +41,7 @@ def process(r, client, task):
     t0 = time.monotonic()
     status, found, new_ids, err = "ok", 0, [], None
     try:
+        default_limiter.wait(f"{task['ats']}.ats.local")
         jobs = FETCHERS[task["ats"]](client, task["slug"])
         found = len(jobs)
         with connect() as conn:
@@ -73,13 +77,34 @@ def process(r, client, task):
         status, err = "error", str(e)[:500]
     finally:
         ms = int((time.monotonic() - t0) * 1000)
-        with connect() as conn:
-            conn.execute("UPDATE companies SET last_crawled_at=now(), last_status=%s WHERE id=%s",
-                         (status, cid))
-            conn.execute("INSERT INTO crawl_runs (company_id, status, jobs_found, new_jobs, duration_ms, error) "
-                         "VALUES (%s,%s,%s,%s,%s,%s)", (cid, status, found, len(new_ids), ms, err))
-        r.delete(f"inflight:{cid}")
+        try:
+            with connect() as conn:
+                conn.execute("UPDATE companies SET last_crawled_at=now(), last_status=%s WHERE id=%s",
+                             (status, cid))
+                conn.execute("INSERT INTO crawl_runs (company_id, status, jobs_found, new_jobs, duration_ms, error) "
+                             "VALUES (%s,%s,%s,%s,%s,%s)", (cid, status, found, len(new_ids), ms, err))
+        finally:
+            r.delete(f"inflight:{cid}")
         print(f"{task['ats']}/{task['slug']}: {status} found={found} new={len(new_ids)} {ms}ms", flush=True)
+
+
+def recover_abandoned(r, client, min_idle_ms=CLAIM_IDLE_MS):
+    """Reclaim pending Redis stream tasks left behind by crashed workers."""
+    try:
+        _, msgs, *_ = r.xautoclaim(
+            config.TASK_STREAM, config.GROUP, CONSUMER,
+            min_idle_time=min_idle_ms, start_id="0-0", count=5,
+        )
+    except (redis.ResponseError, redis.TimeoutError, redis.ConnectionError) as e:
+        print(f"xautoclaim skipped: {e}", flush=True)
+        return 0
+    for msg_id, task in msgs or []:
+        if task:
+            print(f"recovering abandoned task {msg_id}: {task.get('ats')}/{task.get('slug')}", flush=True)
+            process(r, client, task)
+        r.xack(config.TASK_STREAM, config.GROUP, msg_id)
+    return len(msgs or [])
+
 
 def main():
     r = redis.from_url(config.REDIS_URL, decode_responses=True,
@@ -89,9 +114,13 @@ def main():
     except redis.ResponseError as e:
         if "BUSYGROUP" not in str(e):
             raise
-    headers = {"User-Agent": "JobRadar/0.1"}
+    headers = {"User-Agent": "JobRadar/0.2 (+https://github.com/chandu1512/Jobradar)"}
+    last_recover = 0.0
     with httpx.Client(timeout=20, headers=headers, follow_redirects=True) as client:
         while True:
+            if time.monotonic() - last_recover > 60:
+                recover_abandoned(r, client)
+                last_recover = time.monotonic()
             try:
                 resp = r.xreadgroup(config.GROUP, CONSUMER, {config.TASK_STREAM: ">"}, count=1, block=5000)
             except (redis.TimeoutError, redis.ConnectionError) as e:
