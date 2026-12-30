@@ -1,772 +1,1723 @@
 {
-  "run_at": "2026-12-30T02:59:56.214126+00:00",
-  "total_cases": 100,
-  "engine": "Rule-based Evidence Extraction + Negative-Guarded Classifiers + Strict Pay Floor",
+  "run_at": "2026-12-30T22:54:48.628399+00:00",
+  "total_cases": 156,
+  "engine": "Rule-based Evidence Extraction + Title/Dept Guardrails + Strict Pay Floor + Posted Freshness",
   "metrics": {
+    "macro_precision": 1.0,
+    "macro_recall": 1.0,
+    "macro_f1": 1.0,
+    "micro_precision": 1.0,
+    "micro_recall": 1.0,
+    "micro_f1": 1.0,
+    "tp": 93,
+    "fp": 0,
+    "tn": 63,
+    "fn": 0,
+    "hard_cases": 56,
+    "hard_passed": 56,
     "accuracy": 1.0,
-    "passed": 100,
+    "passed": 156,
     "failed": 0,
-    "latency_p50_ms": 0.089,
-    "latency_p95_ms": 0.873
+    "latency_p50_ms": 0.113,
+    "latency_p95_ms": 1.882
   },
   "by_category": [
     {
       "category": "Salary Parsing",
-      "cases": 22,
-      "passed": 22,
+      "total": 34,
+      "cases": 34,
+      "passed": 34,
+      "tp": 20,
+      "fp": 0,
+      "tn": 14,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
       "accuracy": 1.0,
-      "avg_latency_ms": 0.61
+      "avg_latency_ms": 0.504
     },
     {
       "category": "Pay Floor",
-      "cases": 8,
-      "passed": 8,
+      "total": 16,
+      "cases": 16,
+      "passed": 16,
+      "tp": 8,
+      "fp": 0,
+      "tn": 8,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
       "accuracy": 1.0,
-      "avg_latency_ms": 0.006
+      "avg_latency_ms": 0.079
     },
     {
       "category": "AI/ML Precision",
-      "cases": 22,
-      "passed": 22,
+      "total": 36,
+      "cases": 36,
+      "passed": 36,
+      "tp": 14,
+      "fp": 0,
+      "tn": 22,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
       "accuracy": 1.0,
-      "avg_latency_ms": 0.074
+      "avg_latency_ms": 0.055
     },
     {
       "category": "Visa & OPT",
+      "total": 14,
       "cases": 14,
       "passed": 14,
+      "tp": 10,
+      "fp": 0,
+      "tn": 4,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
       "accuracy": 1.0,
-      "avg_latency_ms": 0.139
+      "avg_latency_ms": 0.152
     },
     {
       "category": "Entry-Level & Dates",
+      "total": 10,
       "cases": 10,
       "passed": 10,
+      "tp": 8,
+      "fp": 0,
+      "tn": 2,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
       "accuracy": 1.0,
-      "avg_latency_ms": 0.04
+      "avg_latency_ms": 0.044
     },
     {
       "category": "Requirements",
+      "total": 8,
       "cases": 8,
       "passed": 8,
+      "tp": 7,
+      "fp": 0,
+      "tn": 1,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
       "accuracy": 1.0,
-      "avg_latency_ms": 0.057
+      "avg_latency_ms": 0.062
     },
     {
       "category": "Location",
-      "cases": 10,
-      "passed": 10,
+      "total": 22,
+      "cases": 22,
+      "passed": 22,
+      "tp": 14,
+      "fp": 0,
+      "tn": 8,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
       "accuracy": 1.0,
-      "avg_latency_ms": 0.85
+      "avg_latency_ms": 0.614
     },
     {
       "category": "Categories",
+      "total": 6,
       "cases": 6,
       "passed": 6,
+      "tp": 6,
+      "fp": 0,
+      "tn": 0,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
       "accuracy": 1.0,
-      "avg_latency_ms": 0.047
+      "avg_latency_ms": 0.054
+    },
+    {
+      "category": "Freshness & Counts",
+      "total": 10,
+      "cases": 10,
+      "passed": 10,
+      "tp": 6,
+      "fp": 0,
+      "tn": 4,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "accuracy": 1.0,
+      "avg_latency_ms": 1.847
     }
   ],
   "cases": [
     {
       "id": "sal_01",
       "category": "Salary Parsing",
+      "tier": "core",
       "label": "Structured Ashby annual range",
+      "expected_positive": true,
+      "outcome": "tp",
       "passed": true,
-      "latency_ms": 3.86
+      "latency_ms": 3.989
     },
     {
       "id": "sal_02",
       "category": "Salary Parsing",
+      "tier": "core",
       "label": "Shorthand $80-$120k inherits k multiplier",
+      "expected_positive": true,
+      "outcome": "tp",
       "passed": true,
-      "latency_ms": 3.722
+      "latency_ms": 4.019
     },
     {
       "id": "sal_03",
       "category": "Salary Parsing",
+      "tier": "core",
       "label": "Hourly range normalized to hour",
+      "expected_positive": true,
+      "outcome": "tp",
       "passed": true,
-      "latency_ms": 0.199
+      "latency_ms": 0.231
     },
     {
       "id": "sal_04",
       "category": "Salary Parsing",
+      "tier": "core",
       "label": "Fixed salary with period",
+      "expected_positive": true,
+      "outcome": "tp",
       "passed": true,
-      "latency_ms": 0.873
+      "latency_ms": 0.614
     },
     {
       "id": "sal_05",
       "category": "Salary Parsing",
+      "tier": "core",
       "label": "Unknown currency/period stays null",
+      "expected_positive": false,
+      "outcome": "tn",
       "passed": true,
-      "latency_ms": 0.16
+      "latency_ms": 0.154
     },
     {
       "id": "sal_06",
       "category": "Salary Parsing",
+      "tier": "core",
       "label": "Signing bonus excluded from base pay",
+      "expected_positive": false,
+      "outcome": "tn",
       "passed": true,
-      "latency_ms": 0.136
+      "latency_ms": 0.157
     },
     {
       "id": "sal_07",
       "category": "Salary Parsing",
+      "tier": "core",
       "label": "Bonus in prior sentence does not hide base salary",
+      "expected_positive": false,
+      "outcome": "tn",
       "passed": true,
-      "latency_ms": 0.183
+      "latency_ms": 0.252
     },
     {
       "id": "sal_08",
       "category": "Salary Parsing",
+      "tier": "core",
       "label": "Recidiviz HTML fixture fixed compensation",
+      "expected_positive": true,
+      "outcome": "tp",
       "passed": true,
-      "latency_ms": 1.791
+      "latency_ms": 1.948
     },
     {
       "id": "sal_09",
       "category": "Salary Parsing",
+      "tier": "core",
       "label": "Range not duplicated as fixed",
+      "expected_positive": false,
+      "outcome": "tn",
       "passed": true,
-      "latency_ms": 0.159
+      "latency_ms": 0.195
     },
     {
       "id": "sal_10",
       "category": "Salary Parsing",
+      "tier": "core",
       "label": "Amazon /year-to-/year parsed as USD/year",
+      "expected_positive": true,
+      "outcome": "tp",
       "passed": true,
-      "latency_ms": 0.404
+      "latency_ms": 0.235
     },
     {
       "id": "sal_11",
       "category": "Salary Parsing",
+      "tier": "core",
       "label": "Amazon SDE II $143,700/year to $194,400/year",
+      "expected_positive": true,
+      "outcome": "tp",
       "passed": true,
-      "latency_ms": 0.151
+      "latency_ms": 0.171
     },
     {
       "id": "sal_12",
       "category": "Salary Parsing",
+      "tier": "core",
       "label": "Endpoint-repeated hourly $28/hr to $38/hr",
+      "expected_positive": true,
+      "outcome": "tp",
       "passed": true,
-      "latency_ms": 0.147
+      "latency_ms": 0.224
     },
     {
       "id": "sal_13",
       "category": "Salary Parsing",
+      "tier": "core",
       "label": "Rilla regression: $0 to $55M+ ARR rejected",
+      "expected_positive": true,
+      "outcome": "tp",
       "passed": true,
-      "latency_ms": 0.183
+      "latency_ms": 0.199
     },
     {
       "id": "sal_14",
       "category": "Salary Parsing",
+      "tier": "core",
       "label": "Reject $2M to $5M Series A funding",
+      "expected_positive": false,
+      "outcome": "tn",
       "passed": true,
-      "latency_ms": 0.12
+      "latency_ms": 0.134
     },
     {
       "id": "sal_15",
       "category": "Salary Parsing",
+      "tier": "core",
       "label": "Reject Amazon $2.5 billion investment",
+      "expected_positive": false,
+      "outcome": "tn",
       "passed": true,
-      "latency_ms": 0.207
+      "latency_ms": 0.172
     },
     {
       "id": "sal_16",
       "category": "Salary Parsing",
+      "tier": "core",
       "label": "Reject $0 to $10 tiny range noise",
+      "expected_positive": false,
+      "outcome": "tn",
       "passed": true,
-      "latency_ms": 0.198
+      "latency_ms": 0.197
     },
     {
       "id": "sal_17",
       "category": "Salary Parsing",
+      "tier": "core",
       "label": "Reject revenue range $10M-$50M",
+      "expected_positive": false,
+      "outcome": "tn",
       "passed": true,
-      "latency_ms": 0.124
+      "latency_ms": 0.137
     },
     {
       "id": "sal_18",
       "category": "Salary Parsing",
+      "tier": "core",
       "label": "Reject equity grant as fixed salary",
+      "expected_positive": false,
+      "outcome": "tn",
       "passed": true,
-      "latency_ms": 0.149
+      "latency_ms": 0.195
     },
     {
       "id": "sal_19",
       "category": "Salary Parsing",
+      "tier": "core",
       "label": "Reject commission fixed pay",
+      "expected_positive": false,
+      "outcome": "tn",
       "passed": true,
-      "latency_ms": 0.119
+      "latency_ms": 0.129
     },
     {
       "id": "sal_20",
       "category": "Salary Parsing",
+      "tier": "core",
       "label": "En-dash and $120K-$160K parsed",
+      "expected_positive": true,
+      "outcome": "tp",
       "passed": true,
-      "latency_ms": 0.18
+      "latency_ms": 0.206
     },
     {
       "id": "sal_21",
       "category": "Salary Parsing",
+      "tier": "core",
       "label": "is_us=True hint infers USD on posting text",
+      "expected_positive": true,
+      "outcome": "tp",
       "passed": true,
-      "latency_ms": 0.217
+      "latency_ms": 0.187
     },
     {
       "id": "sal_22",
       "category": "Salary Parsing",
+      "tier": "core",
       "label": "Fixed hourly rate parsed cleanly",
+      "expected_positive": true,
+      "outcome": "tp",
       "passed": true,
-      "latency_ms": 0.142
+      "latency_ms": 0.143
     },
     {
       "id": "pay_01",
       "category": "Pay Floor",
+      "tier": "core",
       "label": "$600K floor excludes no-salary job",
+      "expected_positive": true,
+      "outcome": "tp",
       "passed": true,
       "latency_ms": 0.007
     },
     {
       "id": "pay_02",
       "category": "Pay Floor",
+      "tier": "core",
       "label": "$600K floor excludes $200K USD/year job",
+      "expected_positive": true,
+      "outcome": "tp",
       "passed": true,
-      "latency_ms": 0.014
+      "latency_ms": 0.012
     },
     {
       "id": "pay_03",
       "category": "Pay Floor",
+      "tier": "core",
       "label": "$600K floor accepts $600K max USD/year job",
+      "expected_positive": true,
+      "outcome": "tp",
       "passed": true,
-      "latency_ms": 0.009
+      "latency_ms": 0.01
     },
     {
       "id": "pay_04",
       "category": "Pay Floor",
+      "tier": "core",
       "label": "$600K floor accepts $850K OpenAI role",
+      "expected_positive": true,
+      "outcome": "tp",
       "passed": true,
       "latency_ms": 0.006
     },
     {
       "id": "pay_05",
       "category": "Pay Floor",
+      "tier": "core",
       "label": "$600K floor excludes unstated currency/unit",
+      "expected_positive": true,
+      "outcome": "tp",
       "passed": true,
       "latency_ms": 0.003
     },
     {
       "id": "pay_06",
       "category": "Pay Floor",
+      "tier": "core",
       "label": "$600K floor excludes hourly rate",
+      "expected_positive": true,
+      "outcome": "tp",
       "passed": true,
       "latency_ms": 0.003
     },
     {
       "id": "pay_07",
       "category": "Pay Floor",
+      "tier": "core",
       "label": "keep_unknown=True explicitly includes no-salary",
+      "expected_positive": true,
+      "outcome": "tp",
       "passed": true,
-      "latency_ms": 0.002
+      "latency_ms": 0.003
     },
     {
       "id": "pay_08",
       "category": "Pay Floor",
+      "tier": "core",
       "label": "$30/hr floor checks hourly only, not annual",
+      "expected_positive": false,
+      "outcome": "tn",
       "passed": true,
       "latency_ms": 0.005
     },
     {
       "id": "ai_01",
       "category": "AI/ML Precision",
+      "tier": "core",
       "label": "TP: Senior Machine Learning Engineer",
+      "expected_positive": true,
+      "outcome": "tp",
       "passed": true,
-      "latency_ms": 0.075
+      "latency_ms": 0.113
     },
     {
       "id": "ai_02",
       "category": "AI/ML Precision",
+      "tier": "core",
       "label": "TP: AI/ML Research Engineer",
+      "expected_positive": true,
+      "outcome": "tp",
       "passed": true,
-      "latency_ms": 0.048
+      "latency_ms": 0.051
     },
     {
       "id": "ai_03",
       "category": "AI/ML Precision",
+      "tier": "core",
       "label": "TP: Applied AI Engineer",
+      "expected_positive": true,
+      "outcome": "tp",
       "passed": true,
-      "latency_ms": 0.047
+      "latency_ms": 0.04
     },
     {
       "id": "ai_04",
       "category": "AI/ML Precision",
+      "tier": "core",
       "label": "TP: Software Engineer, AI Platform",
+      "expected_positive": true,
+      "outcome": "tp",
       "passed": true,
-      "latency_ms": 0.056
+      "latency_ms": 0.058
     },
     {
       "id": "ai_05",
       "category": "AI/ML Precision",
+      "tier": "core",
       "label": "TP: MLOps Engineer",
+      "expected_positive": true,
+      "outcome": "tp",
       "passed": true,
-      "latency_ms": 0.027
+      "latency_ms": 0.029
     },
     {
       "id": "ai_06",
       "category": "AI/ML Precision",
+      "tier": "core",
       "label": "TP: NLP Research Scientist",
+      "expected_positive": true,
+      "outcome": "tp",
       "passed": true,
-      "latency_ms": 0.05
+      "latency_ms": 0.039
     },
     {
       "id": "ai_07",
       "category": "AI/ML Precision",
+      "tier": "core",
       "label": "TP: Computer Vision Engineer",
+      "expected_positive": true,
+      "outcome": "tp",
       "passed": true,
-      "latency_ms": 0.038
+      "latency_ms": 0.041
     },
     {
       "id": "ai_08",
       "category": "AI/ML Precision",
+      "tier": "core",
       "label": "TP: LLM Inference Engineer",
+      "expected_positive": true,
+      "outcome": "tp",
       "passed": true,
-      "latency_ms": 0.145
+      "latency_ms": 0.041
     },
     {
       "id": "ai_09",
       "category": "AI/ML Precision",
+      "tier": "core",
       "label": "TP: AI Safety Research Scientist",
+      "expected_positive": true,
+      "outcome": "tp",
       "passed": true,
-      "latency_ms": 0.053
+      "latency_ms": 0.051
     },
     {
       "id": "ai_10",
       "category": "AI/ML Precision",
+      "tier": "core",
       "label": "TP: Data and AI Engineer",
+      "expected_positive": true,
+      "outcome": "tp",
       "passed": true,
-      "latency_ms": 0.137
+      "latency_ms": 0.077
     },
     {
       "id": "ai_11",
       "category": "AI/ML Precision",
+      "tier": "core",
       "label": "FP rejected: AI Marketing Manager",
+      "expected_positive": false,
+      "outcome": "tn",
       "passed": true,
-      "latency_ms": 0.042
+      "latency_ms": 0.041
     },
     {
       "id": "ai_12",
       "category": "AI/ML Precision",
+      "tier": "core",
       "label": "FP rejected: Frontend Engineer, AI",
+      "expected_positive": false,
+      "outcome": "tn",
       "passed": true,
-      "latency_ms": 0.056
+      "latency_ms": 0.058
     },
     {
       "id": "ai_13",
       "category": "AI/ML Precision",
+      "tier": "core",
       "label": "FP rejected: Technical Program Manager, AI",
+      "expected_positive": false,
+      "outcome": "tn",
       "passed": true,
-      "latency_ms": 0.062
+      "latency_ms": 0.065
     },
     {
       "id": "ai_14",
       "category": "AI/ML Precision",
+      "tier": "core",
       "label": "FP rejected: Staff PM - AI Agent Platform",
+      "expected_positive": false,
+      "outcome": "tn",
       "passed": true,
-      "latency_ms": 0.063
+      "latency_ms": 0.067
     },
     {
       "id": "ai_15",
       "category": "AI/ML Precision",
+      "tier": "core",
       "label": "FP rejected: Account Executive, AI Labs",
+      "expected_positive": false,
+      "outcome": "tn",
       "passed": true,
-      "latency_ms": 0.082
+      "latency_ms": 0.161
     },
     {
       "id": "ai_16",
       "category": "AI/ML Precision",
+      "tier": "core",
       "label": "FP rejected: UX Product Designer (AI Platform)",
-      "passed": true,
-      "latency_ms": 0.068
-    },
-    {
-      "id": "ai_17",
-      "category": "AI/ML Precision",
-      "label": "FP rejected: Senior Legal Counsel, Privacy & AI",
-      "passed": true,
-      "latency_ms": 0.089
-    },
-    {
-      "id": "ai_18",
-      "category": "AI/ML Precision",
-      "label": "FP rejected: Partnerships Associate, AI Labs",
-      "passed": true,
-      "latency_ms": 0.052
-    },
-    {
-      "id": "ai_19",
-      "category": "AI/ML Precision",
-      "label": "FP rejected: Technical Recruiter, AI/ML",
-      "passed": true,
-      "latency_ms": 0.045
-    },
-    {
-      "id": "ai_20",
-      "category": "AI/ML Precision",
-      "label": "FP rejected: AI Instructor",
-      "passed": true,
-      "latency_ms": 0.064
-    },
-    {
-      "id": "ai_21",
-      "category": "AI/ML Precision",
-      "label": "FP rejected: Lead Finance AI Engineer",
-      "passed": true,
-      "latency_ms": 0.146
-    },
-    {
-      "id": "ai_22",
-      "category": "AI/ML Precision",
-      "label": "FP rejected: Email Campaign Specialist",
-      "passed": true,
-      "latency_ms": 0.186
-    },
-    {
-      "id": "vis_01",
-      "category": "Visa & OPT",
-      "label": "Explicit sponsorship denial",
-      "passed": true,
-      "latency_ms": 0.354
-    },
-    {
-      "id": "vis_02",
-      "category": "Visa & OPT",
-      "label": "Contraction denial (don\u2019t sponsor)",
-      "passed": true,
-      "latency_ms": 0.133
-    },
-    {
-      "id": "vis_03",
-      "category": "Visa & OPT",
-      "label": "Smart contraction (won\u2019t sponsor)",
+      "expected_positive": false,
+      "outcome": "tn",
       "passed": true,
       "latency_ms": 0.112
     },
     {
-      "id": "vis_04",
-      "category": "Visa & OPT",
-      "label": "Explicit sponsorship offered",
-      "passed": true,
-      "latency_ms": 0.129
-    },
-    {
-      "id": "vis_05",
-      "category": "Visa & OPT",
-      "label": "We sponsor H-1B offered",
-      "passed": true,
-      "latency_ms": 0.129
-    },
-    {
-      "id": "vis_06",
-      "category": "Visa & OPT",
-      "label": "Conflicting HTML paragraphs flagged",
-      "passed": true,
-      "latency_ms": 0.219
-    },
-    {
-      "id": "vis_07",
-      "category": "Visa & OPT",
-      "label": "No sponsorship required is not denial",
-      "passed": true,
-      "latency_ms": 0.131
-    },
-    {
-      "id": "vis_08",
-      "category": "Visa & OPT",
-      "label": "Silent posting stays unknown",
-      "passed": true,
-      "latency_ms": 0.094
-    },
-    {
-      "id": "vis_09",
-      "category": "Visa & OPT",
-      "label": "Lowercase opt-in does not false-flag OPT",
-      "passed": true,
-      "latency_ms": 0.103
-    },
-    {
-      "id": "vis_10",
-      "category": "Visa & OPT",
-      "label": "Lowercase \"opt to\" does not false-flag OPT",
-      "passed": true,
-      "latency_ms": 0.089
-    },
-    {
-      "id": "vis_11",
-      "category": "Visa & OPT",
-      "label": "Uppercase OPT detected",
-      "passed": true,
-      "latency_ms": 0.095
-    },
-    {
-      "id": "vis_12",
-      "category": "Visa & OPT",
-      "label": "Uppercase CPT detected",
+      "id": "ai_17",
+      "category": "AI/ML Precision",
+      "tier": "core",
+      "label": "FP rejected: Senior Legal Counsel, Privacy & AI",
+      "expected_positive": false,
+      "outcome": "tn",
       "passed": true,
       "latency_ms": 0.086
     },
     {
-      "id": "vis_13",
-      "category": "Visa & OPT",
-      "label": "Spelled-out Optional Practical Training detected",
+      "id": "ai_18",
+      "category": "AI/ML Precision",
+      "tier": "core",
+      "label": "FP rejected: Partnerships Associate, AI Labs",
+      "expected_positive": false,
+      "outcome": "tn",
       "passed": true,
-      "latency_ms": 0.095
+      "latency_ms": 0.053
     },
     {
-      "id": "vis_14",
-      "category": "Visa & OPT",
-      "label": "Without sponsorship requirement flagged as denial",
-      "passed": true,
-      "latency_ms": 0.176
-    },
-    {
-      "id": "ent_01",
-      "category": "Entry-Level & Dates",
-      "label": "0 to 2 years detected",
-      "passed": true,
-      "latency_ms": 0.05
-    },
-    {
-      "id": "ent_02",
-      "category": "Entry-Level & Dates",
-      "label": "1+ years software engineering experience",
-      "passed": true,
-      "latency_ms": 0.037
-    },
-    {
-      "id": "ent_03",
-      "category": "Entry-Level & Dates",
-      "label": "Up to 2 years data analytics experience",
-      "passed": true,
-      "latency_ms": 0.034
-    },
-    {
-      "id": "ent_04",
-      "category": "Entry-Level & Dates",
-      "label": "New grad + 5 years flags review_required",
+      "id": "ai_19",
+      "category": "AI/ML Precision",
+      "tier": "core",
+      "label": "FP rejected: Technical Recruiter, AI/ML",
+      "expected_positive": false,
+      "outcome": "tn",
       "passed": true,
       "latency_ms": 0.047
     },
     {
+      "id": "ai_20",
+      "category": "AI/ML Precision",
+      "tier": "core",
+      "label": "FP rejected: AI Instructor",
+      "expected_positive": false,
+      "outcome": "tn",
+      "passed": true,
+      "latency_ms": 0.065
+    },
+    {
+      "id": "ai_21",
+      "category": "AI/ML Precision",
+      "tier": "core",
+      "label": "FP rejected: Lead Finance AI Engineer",
+      "expected_positive": false,
+      "outcome": "tn",
+      "passed": true,
+      "latency_ms": 0.043
+    },
+    {
+      "id": "ai_22",
+      "category": "AI/ML Precision",
+      "tier": "core",
+      "label": "FP rejected: Email Campaign Specialist",
+      "expected_positive": false,
+      "outcome": "tn",
+      "passed": true,
+      "latency_ms": 0.04
+    },
+    {
+      "id": "vis_01",
+      "category": "Visa & OPT",
+      "tier": "core",
+      "label": "Explicit sponsorship denial",
+      "expected_positive": true,
+      "outcome": "tp",
+      "passed": true,
+      "latency_ms": 0.177
+    },
+    {
+      "id": "vis_02",
+      "category": "Visa & OPT",
+      "tier": "core",
+      "label": "Contraction denial (don\u2019t sponsor)",
+      "expected_positive": true,
+      "outcome": "tp",
+      "passed": true,
+      "latency_ms": 0.126
+    },
+    {
+      "id": "vis_03",
+      "category": "Visa & OPT",
+      "tier": "core",
+      "label": "Smart contraction (won\u2019t sponsor)",
+      "expected_positive": true,
+      "outcome": "tp",
+      "passed": true,
+      "latency_ms": 0.126
+    },
+    {
+      "id": "vis_04",
+      "category": "Visa & OPT",
+      "tier": "core",
+      "label": "Explicit sponsorship offered",
+      "expected_positive": true,
+      "outcome": "tp",
+      "passed": true,
+      "latency_ms": 0.194
+    },
+    {
+      "id": "vis_05",
+      "category": "Visa & OPT",
+      "tier": "core",
+      "label": "We sponsor H-1B offered",
+      "expected_positive": true,
+      "outcome": "tp",
+      "passed": true,
+      "latency_ms": 0.146
+    },
+    {
+      "id": "vis_06",
+      "category": "Visa & OPT",
+      "tier": "core",
+      "label": "Conflicting HTML paragraphs flagged",
+      "expected_positive": true,
+      "outcome": "tp",
+      "passed": true,
+      "latency_ms": 0.396
+    },
+    {
+      "id": "vis_07",
+      "category": "Visa & OPT",
+      "tier": "core",
+      "label": "No sponsorship required is not denial",
+      "expected_positive": false,
+      "outcome": "tn",
+      "passed": true,
+      "latency_ms": 0.15
+    },
+    {
+      "id": "vis_08",
+      "category": "Visa & OPT",
+      "tier": "core",
+      "label": "Silent posting stays unknown",
+      "expected_positive": false,
+      "outcome": "tn",
+      "passed": true,
+      "latency_ms": 0.113
+    },
+    {
+      "id": "vis_09",
+      "category": "Visa & OPT",
+      "tier": "core",
+      "label": "Lowercase opt-in does not false-flag OPT",
+      "expected_positive": false,
+      "outcome": "tn",
+      "passed": true,
+      "latency_ms": 0.156
+    },
+    {
+      "id": "vis_10",
+      "category": "Visa & OPT",
+      "tier": "core",
+      "label": "Lowercase \"opt to\" does not false-flag OPT",
+      "expected_positive": false,
+      "outcome": "tn",
+      "passed": true,
+      "latency_ms": 0.1
+    },
+    {
+      "id": "vis_11",
+      "category": "Visa & OPT",
+      "tier": "core",
+      "label": "Uppercase OPT detected",
+      "expected_positive": true,
+      "outcome": "tp",
+      "passed": true,
+      "latency_ms": 0.105
+    },
+    {
+      "id": "vis_12",
+      "category": "Visa & OPT",
+      "tier": "core",
+      "label": "Uppercase CPT detected",
+      "expected_positive": true,
+      "outcome": "tp",
+      "passed": true,
+      "latency_ms": 0.099
+    },
+    {
+      "id": "vis_13",
+      "category": "Visa & OPT",
+      "tier": "core",
+      "label": "Spelled-out Optional Practical Training detected",
+      "expected_positive": true,
+      "outcome": "tp",
+      "passed": true,
+      "latency_ms": 0.104
+    },
+    {
+      "id": "vis_14",
+      "category": "Visa & OPT",
+      "tier": "core",
+      "label": "Without sponsorship requirement flagged as denial",
+      "expected_positive": true,
+      "outcome": "tp",
+      "passed": true,
+      "latency_ms": 0.143
+    },
+    {
+      "id": "ent_01",
+      "category": "Entry-Level & Dates",
+      "tier": "core",
+      "label": "0 to 2 years detected",
+      "expected_positive": true,
+      "outcome": "tp",
+      "passed": true,
+      "latency_ms": 0.049
+    },
+    {
+      "id": "ent_02",
+      "category": "Entry-Level & Dates",
+      "tier": "core",
+      "label": "1+ years software engineering experience",
+      "expected_positive": true,
+      "outcome": "tp",
+      "passed": true,
+      "latency_ms": 0.038
+    },
+    {
+      "id": "ent_03",
+      "category": "Entry-Level & Dates",
+      "tier": "core",
+      "label": "Up to 2 years data analytics experience",
+      "expected_positive": true,
+      "outcome": "tp",
+      "passed": true,
+      "latency_ms": 0.044
+    },
+    {
+      "id": "ent_04",
+      "category": "Entry-Level & Dates",
+      "tier": "core",
+      "label": "New grad + 5 years flags review_required",
+      "expected_positive": true,
+      "outcome": "tp",
+      "passed": true,
+      "latency_ms": 0.049
+    },
+    {
       "id": "ent_05",
       "category": "Entry-Level & Dates",
+      "tier": "core",
       "label": "Preferred 5 years does not contradict entry",
+      "expected_positive": false,
+      "outcome": "tn",
       "passed": true,
-      "latency_ms": 0.037
+      "latency_ms": 0.073
     },
     {
       "id": "ent_06",
       "category": "Entry-Level & Dates",
+      "tier": "core",
       "label": "No prior experience required detected",
+      "expected_positive": true,
+      "outcome": "tp",
       "passed": true,
-      "latency_ms": 0.026
+      "latency_ms": 0.034
     },
     {
       "id": "ent_07",
       "category": "Entry-Level & Dates",
+      "tier": "core",
       "label": "Start date distinguished from graduation",
+      "expected_positive": true,
+      "outcome": "tp",
       "passed": true,
-      "latency_ms": 0.07
+      "latency_ms": 0.057
     },
     {
       "id": "ent_08",
       "category": "Entry-Level & Dates",
+      "tier": "core",
       "label": "Exact day precision start date parsed",
+      "expected_positive": true,
+      "outcome": "tp",
       "passed": true,
       "latency_ms": 0.035
     },
     {
       "id": "ent_09",
       "category": "Entry-Level & Dates",
+      "tier": "core",
       "label": "Invalid calendar date ignored",
+      "expected_positive": true,
+      "outcome": "tp",
       "passed": true,
-      "latency_ms": 0.032
+      "latency_ms": 0.036
     },
     {
       "id": "ent_10",
       "category": "Entry-Level & Dates",
+      "tier": "core",
       "label": "Senior role without entry cues stays unknown",
-      "passed": true,
-      "latency_ms": 0.035
-    },
-    {
-      "id": "req_01",
-      "category": "Requirements",
-      "label": "ITAR flagged as work_authorization",
-      "passed": true,
-      "latency_ms": 0.284
-    },
-    {
-      "id": "req_02",
-      "category": "Requirements",
-      "label": "Security clearance flagged",
+      "expected_positive": false,
+      "outcome": "tn",
       "passed": true,
       "latency_ms": 0.029
     },
     {
+      "id": "req_01",
+      "category": "Requirements",
+      "tier": "core",
+      "label": "ITAR flagged as work_authorization",
+      "expected_positive": true,
+      "outcome": "tp",
+      "passed": true,
+      "latency_ms": 0.311
+    },
+    {
+      "id": "req_02",
+      "category": "Requirements",
+      "tier": "core",
+      "label": "Security clearance flagged",
+      "expected_positive": true,
+      "outcome": "tp",
+      "passed": true,
+      "latency_ms": 0.031
+    },
+    {
       "id": "req_03",
       "category": "Requirements",
+      "tier": "core",
       "label": "PhD alternative marked alternative",
+      "expected_positive": true,
+      "outcome": "tp",
       "passed": true,
-      "latency_ms": 0.024
+      "latency_ms": 0.026
     },
     {
       "id": "req_04",
       "category": "Requirements",
+      "tier": "core",
       "label": "Preferred PhD marked preferred",
+      "expected_positive": true,
+      "outcome": "tp",
       "passed": true,
-      "latency_ms": 0.018
+      "latency_ms": 0.02
     },
     {
       "id": "req_05",
       "category": "Requirements",
+      "tier": "core",
       "label": "Active enrollment detected",
+      "expected_positive": true,
+      "outcome": "tp",
       "passed": true,
-      "latency_ms": 0.03
+      "latency_ms": 0.031
     },
     {
       "id": "req_06",
       "category": "Requirements",
+      "tier": "core",
       "label": "Graduation window detected",
+      "expected_positive": true,
+      "outcome": "tp",
       "passed": true,
       "latency_ms": 0.03
     },
     {
       "id": "req_07",
       "category": "Requirements",
+      "tier": "core",
       "label": "Experience years requirement detected",
+      "expected_positive": true,
+      "outcome": "tp",
       "passed": true,
-      "latency_ms": 0.027
+      "latency_ms": 0.028
     },
     {
       "id": "req_08",
       "category": "Requirements",
+      "tier": "core",
       "label": "Neutral text stays unknown",
+      "expected_positive": false,
+      "outcome": "tn",
       "passed": true,
-      "latency_ms": 0.018
+      "latency_ms": 0.019
     },
     {
       "id": "loc_01",
       "category": "Location",
+      "tier": "core",
       "label": "San Francisco, CA parsed as US CA",
+      "expected_positive": true,
+      "outcome": "tp",
       "passed": true,
-      "latency_ms": 2.261
+      "latency_ms": 2.728
     },
     {
       "id": "loc_02",
       "category": "Location",
+      "tier": "core",
       "label": "Washington, DC not confused with WA state",
+      "expected_positive": false,
+      "outcome": "tn",
       "passed": true,
-      "latency_ms": 0.085
+      "latency_ms": 0.09
     },
     {
       "id": "loc_03",
       "category": "Location",
+      "tier": "core",
       "label": "Remote US sets remote=True",
+      "expected_positive": true,
+      "outcome": "tp",
       "passed": true,
-      "latency_ms": 3.931
+      "latency_ms": 3.748
     },
     {
       "id": "loc_04",
       "category": "Location",
+      "tier": "core",
       "label": "London, UK classified foreign",
+      "expected_positive": false,
+      "outcome": "tn",
       "passed": true,
-      "latency_ms": 0.359
+      "latency_ms": 0.355
     },
     {
       "id": "loc_05",
       "category": "Location",
+      "tier": "core",
       "label": "Toronto, ON, CA not confused with California",
+      "expected_positive": false,
+      "outcome": "tn",
       "passed": true,
-      "latency_ms": 0.414
+      "latency_ms": 0.424
     },
     {
       "id": "loc_06",
       "category": "Location",
+      "tier": "core",
       "label": "Bare Remote stays is_us=None",
+      "expected_positive": false,
+      "outcome": "tn",
       "passed": true,
-      "latency_ms": 0.323
+      "latency_ms": 0.324
     },
     {
       "id": "loc_07",
       "category": "Location",
+      "tier": "core",
       "label": "Wilmington, DE classified as DE",
+      "expected_positive": true,
+      "outcome": "tp",
       "passed": true,
-      "latency_ms": 0.375
+      "latency_ms": 0.429
     },
     {
       "id": "loc_08",
       "category": "Location",
+      "tier": "core",
       "label": "Princeton, NJ bare city mapped to NJ",
+      "expected_positive": true,
+      "outcome": "tp",
       "passed": true,
-      "latency_ms": 0.353
+      "latency_ms": 0.318
     },
     {
       "id": "loc_09",
       "category": "Location",
+      "tier": "core",
       "label": "Miami, FL classified as FL",
-      "passed": true,
-      "latency_ms": 0.197
-    },
-    {
-      "id": "loc_10",
-      "category": "Location",
-      "label": "Cambridge, MA classified as MA",
+      "expected_positive": true,
+      "outcome": "tp",
       "passed": true,
       "latency_ms": 0.198
     },
     {
+      "id": "loc_10",
+      "category": "Location",
+      "tier": "core",
+      "label": "Cambridge, MA classified as MA",
+      "expected_positive": true,
+      "outcome": "tp",
+      "passed": true,
+      "latency_ms": 0.194
+    },
+    {
       "id": "cat_01",
       "category": "Categories",
+      "tier": "core",
       "label": "Data Analyst matched cleanly",
+      "expected_positive": true,
+      "outcome": "tp",
       "passed": true,
-      "latency_ms": 0.07
+      "latency_ms": 0.068
     },
     {
       "id": "cat_02",
       "category": "Categories",
+      "tier": "core",
       "label": "Data Engineer matched cleanly",
+      "expected_positive": true,
+      "outcome": "tp",
       "passed": true,
-      "latency_ms": 0.056
+      "latency_ms": 0.063
     },
     {
       "id": "cat_03",
       "category": "Categories",
+      "tier": "core",
       "label": "SRE mapped to devops_cloud",
+      "expected_positive": true,
+      "outcome": "tp",
       "passed": true,
-      "latency_ms": 0.04
+      "latency_ms": 0.039
     },
     {
       "id": "cat_04",
       "category": "Categories",
+      "tier": "core",
       "label": "Security Engineer matched",
+      "expected_positive": true,
+      "outcome": "tp",
       "passed": true,
       "latency_ms": 0.043
     },
     {
       "id": "cat_05",
       "category": "Categories",
+      "tier": "core",
       "label": "Embedded SWE multi-label software+hardware",
+      "expected_positive": true,
+      "outcome": "tp",
       "passed": true,
-      "latency_ms": 0.039
+      "latency_ms": 0.073
     },
     {
       "id": "cat_06",
       "category": "Categories",
+      "tier": "core",
       "label": "Registered Nurse mapped to healthcare",
+      "expected_positive": true,
+      "outcome": "tp",
       "passed": true,
-      "latency_ms": 0.036
+      "latency_ms": 0.037
+    },
+    {
+      "id": "hard_ai_01",
+      "category": "AI/ML Precision",
+      "tier": "hard",
+      "label": "Dept guard: Software Engineer in Growth Marketing",
+      "expected_positive": false,
+      "outcome": "tn",
+      "passed": true,
+      "latency_ms": 0.047
+    },
+    {
+      "id": "hard_ai_02",
+      "category": "AI/ML Precision",
+      "tier": "hard",
+      "label": "Dept guard: AI Engineer in Customer Success",
+      "expected_positive": false,
+      "outcome": "tn",
+      "passed": true,
+      "latency_ms": 0.027
+    },
+    {
+      "id": "hard_ai_03",
+      "category": "AI/ML Precision",
+      "tier": "hard",
+      "label": "Dept guard: ML Systems Engineer in Go-To-Market",
+      "expected_positive": false,
+      "outcome": "tn",
+      "passed": true,
+      "latency_ms": 0.038
+    },
+    {
+      "id": "hard_ai_04",
+      "category": "AI/ML Precision",
+      "tier": "hard",
+      "label": "Dept guard: Data & AI Engineer in Revenue Operations",
+      "expected_positive": false,
+      "outcome": "tn",
+      "passed": true,
+      "latency_ms": 0.044
+    },
+    {
+      "id": "hard_ai_05",
+      "category": "AI/ML Precision",
+      "tier": "hard",
+      "label": "Marketing AI: Demand Gen Manager, Generative AI",
+      "expected_positive": false,
+      "outcome": "tn",
+      "passed": true,
+      "latency_ms": 0.055
+    },
+    {
+      "id": "hard_ai_06",
+      "category": "AI/ML Precision",
+      "tier": "hard",
+      "label": "Marketing AI: Growth Marketing Lead - AI",
+      "expected_positive": false,
+      "outcome": "tn",
+      "passed": true,
+      "latency_ms": 0.047
+    },
+    {
+      "id": "hard_ai_07",
+      "category": "AI/ML Precision",
+      "tier": "hard",
+      "label": "Sales AI: GTM Strategist, AI Products",
+      "expected_positive": false,
+      "outcome": "tn",
+      "passed": true,
+      "latency_ms": 0.051
+    },
+    {
+      "id": "hard_ai_08",
+      "category": "AI/ML Precision",
+      "tier": "hard",
+      "label": "Frontend AI: Staff Frontend Developer (AI Studio)",
+      "expected_positive": false,
+      "outcome": "tn",
+      "passed": true,
+      "latency_ms": 0.056
+    },
+    {
+      "id": "hard_ai_09",
+      "category": "AI/ML Precision",
+      "tier": "hard",
+      "label": "TPM AI: Senior TPM, LLM Infrastructure",
+      "expected_positive": false,
+      "outcome": "tn",
+      "passed": true,
+      "latency_ms": 0.05
+    },
+    {
+      "id": "hard_ai_10",
+      "category": "AI/ML Precision",
+      "tier": "hard",
+      "label": "Sales AI: AI Solutions Architect",
+      "expected_positive": false,
+      "outcome": "tn",
+      "passed": true,
+      "latency_ms": 0.04
+    },
+    {
+      "id": "hard_ai_11",
+      "category": "AI/ML Precision",
+      "tier": "hard",
+      "label": "TP w/ dept: Software Engineer, AI in Machine Learning",
+      "expected_positive": true,
+      "outcome": "tp",
+      "passed": true,
+      "latency_ms": 0.041
+    },
+    {
+      "id": "hard_ai_12",
+      "category": "AI/ML Precision",
+      "tier": "hard",
+      "label": "TP w/ dept: Applied Scientist in Core AI",
+      "expected_positive": true,
+      "outcome": "tp",
+      "passed": true,
+      "latency_ms": 0.033
+    },
+    {
+      "id": "hard_ai_13",
+      "category": "AI/ML Precision",
+      "tier": "hard",
+      "label": "TP w/ dept: Research Engineer in Foundation Models",
+      "expected_positive": true,
+      "outcome": "tp",
+      "passed": true,
+      "latency_ms": 0.032
+    },
+    {
+      "id": "hard_ai_14",
+      "category": "AI/ML Precision",
+      "tier": "hard",
+      "label": "TP: LLM Post-Training Engineer",
+      "expected_positive": true,
+      "outcome": "tp",
+      "passed": true,
+      "latency_ms": 0.051
+    },
+    {
+      "id": "hard_loc_01",
+      "category": "Location",
+      "tier": "hard",
+      "label": "Wilmington, MA is MA (not Wilmington, DE)",
+      "expected_positive": true,
+      "outcome": "tp",
+      "passed": true,
+      "latency_ms": 0.425
+    },
+    {
+      "id": "hard_loc_02",
+      "category": "Location",
+      "tier": "hard",
+      "label": "Newark, NJ is NJ (not Newark, DE)",
+      "expected_positive": true,
+      "outcome": "tp",
+      "passed": true,
+      "latency_ms": 0.351
+    },
+    {
+      "id": "hard_loc_03",
+      "category": "Location",
+      "tier": "hard",
+      "label": "Newark, DE is DE (not NJ)",
+      "expected_positive": true,
+      "outcome": "tp",
+      "passed": true,
+      "latency_ms": 0.35
+    },
+    {
+      "id": "hard_loc_04",
+      "category": "Location",
+      "tier": "hard",
+      "label": "Cambridge, UK is foreign (not MA)",
+      "expected_positive": false,
+      "outcome": "tn",
+      "passed": true,
+      "latency_ms": 0.393
+    },
+    {
+      "id": "hard_loc_05",
+      "category": "Location",
+      "tier": "hard",
+      "label": "Paris, TX is US TX (not France)",
+      "expected_positive": true,
+      "outcome": "tp",
+      "passed": true,
+      "latency_ms": 0.343
+    },
+    {
+      "id": "hard_loc_06",
+      "category": "Location",
+      "tier": "hard",
+      "label": "Vancouver, WA is US WA (not Canada)",
+      "expected_positive": true,
+      "outcome": "tp",
+      "passed": true,
+      "latency_ms": 0.456
+    },
+    {
+      "id": "hard_loc_07",
+      "category": "Location",
+      "tier": "hard",
+      "label": "London, ON, Canada is foreign",
+      "expected_positive": false,
+      "outcome": "tn",
+      "passed": true,
+      "latency_ms": 0.391
+    },
+    {
+      "id": "hard_loc_08",
+      "category": "Location",
+      "tier": "hard",
+      "label": "Dublin, OH is US OH (not Ireland)",
+      "expected_positive": true,
+      "outcome": "tp",
+      "passed": true,
+      "latency_ms": 0.355
+    },
+    {
+      "id": "hard_loc_09",
+      "category": "Location",
+      "tier": "hard",
+      "label": "Remote - Canada is foreign",
+      "expected_positive": false,
+      "outcome": "tn",
+      "passed": true,
+      "latency_ms": 0.407
+    },
+    {
+      "id": "hard_loc_10",
+      "category": "Location",
+      "tier": "hard",
+      "label": "Remote - EMEA is foreign",
+      "expected_positive": false,
+      "outcome": "tn",
+      "passed": true,
+      "latency_ms": 0.362
+    },
+    {
+      "id": "hard_loc_11",
+      "category": "Location",
+      "tier": "hard",
+      "label": "Multi-city Miami, FL; Toronto, ON flags US FL",
+      "expected_positive": true,
+      "outcome": "tp",
+      "passed": true,
+      "latency_ms": 0.585
+    },
+    {
+      "id": "hard_loc_12",
+      "category": "Location",
+      "tier": "hard",
+      "label": "Hybrid - Philadelphia, PA classified PA",
+      "expected_positive": true,
+      "outcome": "tp",
+      "passed": true,
+      "latency_ms": 0.276
+    },
+    {
+      "id": "hard_fr_01",
+      "category": "Freshness & Counts",
+      "tier": "hard",
+      "label": "2h-old posting included in Fresh (<=30d posted)",
+      "expected_positive": true,
+      "outcome": "tp",
+      "passed": true,
+      "latency_ms": 2.219
+    },
+    {
+      "id": "hard_fr_02",
+      "category": "Freshness & Counts",
+      "tier": "hard",
+      "label": "29d-old posting included in Fresh (<=30d posted)",
+      "expected_positive": true,
+      "outcome": "tp",
+      "passed": true,
+      "latency_ms": 2.432
+    },
+    {
+      "id": "hard_fr_03",
+      "category": "Freshness & Counts",
+      "tier": "hard",
+      "label": "31d-old posting excluded from Fresh (<=30d posted)",
+      "expected_positive": false,
+      "outcome": "tn",
+      "passed": true,
+      "latency_ms": 1.57
+    },
+    {
+      "id": "hard_fr_04",
+      "category": "Freshness & Counts",
+      "tier": "hard",
+      "label": "679d-old job discovered today excluded from Fresh",
+      "expected_positive": false,
+      "outcome": "tn",
+      "passed": true,
+      "latency_ms": 1.515
+    },
+    {
+      "id": "hard_fr_05",
+      "category": "Freshness & Counts",
+      "tier": "hard",
+      "label": "Null posted_at discovered today excluded from Fresh",
+      "expected_positive": false,
+      "outcome": "tn",
+      "passed": true,
+      "latency_ms": 1.42
+    },
+    {
+      "id": "hard_fr_06",
+      "category": "Freshness & Counts",
+      "tier": "hard",
+      "label": "Sort newest_posted puts 2h job before 29d job",
+      "expected_positive": true,
+      "outcome": "tp",
+      "passed": true,
+      "latency_ms": 1.565
+    },
+    {
+      "id": "hard_fr_07",
+      "category": "Freshness & Counts",
+      "tier": "hard",
+      "label": "Sort newest_posted puts NULL posted_at LAST",
+      "expected_positive": true,
+      "outcome": "tp",
+      "passed": true,
+      "latency_ms": 1.882
+    },
+    {
+      "id": "hard_fr_08",
+      "category": "Freshness & Counts",
+      "tier": "hard",
+      "label": "Stats exact sum: US + Intl + Unlocated == Total",
+      "expected_positive": true,
+      "outcome": "tp",
+      "passed": true,
+      "latency_ms": 1.49
+    },
+    {
+      "id": "hard_fr_09",
+      "category": "Freshness & Counts",
+      "tier": "hard",
+      "label": "Fresh US count matches stats posted_last_30d_us",
+      "expected_positive": true,
+      "outcome": "tp",
+      "passed": true,
+      "latency_ms": 2.821
+    },
+    {
+      "id": "hard_fr_10",
+      "category": "Freshness & Counts",
+      "tier": "hard",
+      "label": "US filter excludes international fresh job",
+      "expected_positive": false,
+      "outcome": "tn",
+      "passed": true,
+      "latency_ms": 1.553
+    },
+    {
+      "id": "hard_pay_01",
+      "category": "Pay Floor",
+      "tier": "hard",
+      "label": "$600K SQLite query removes no_salary and low_200k",
+      "expected_positive": false,
+      "outcome": "tn",
+      "passed": true,
+      "latency_ms": 1.188
+    },
+    {
+      "id": "hard_pay_02",
+      "category": "Pay Floor",
+      "tier": "hard",
+      "label": "$600K excludes $599,999 USD/year",
+      "expected_positive": false,
+      "outcome": "tn",
+      "passed": true,
+      "latency_ms": 0.011
+    },
+    {
+      "id": "hard_pay_03",
+      "category": "Pay Floor",
+      "tier": "hard",
+      "label": "$600K accepts exact $600,000 USD/year",
+      "expected_positive": true,
+      "outcome": "tp",
+      "passed": true,
+      "latency_ms": 0.008
+    },
+    {
+      "id": "hard_pay_04",
+      "category": "Pay Floor",
+      "tier": "hard",
+      "label": "$600K USD excludes $750K CAD/year",
+      "expected_positive": false,
+      "outcome": "tn",
+      "passed": true,
+      "latency_ms": 0.003
+    },
+    {
+      "id": "hard_pay_05",
+      "category": "Pay Floor",
+      "tier": "hard",
+      "label": "$600K USD excludes $750K EUR/year",
+      "expected_positive": false,
+      "outcome": "tn",
+      "passed": true,
+      "latency_ms": 0.002
+    },
+    {
+      "id": "hard_pay_06",
+      "category": "Pay Floor",
+      "tier": "hard",
+      "label": "$600K USD excludes $750K with null currency",
+      "expected_positive": false,
+      "outcome": "tn",
+      "passed": true,
+      "latency_ms": 0.002
+    },
+    {
+      "id": "hard_pay_07",
+      "category": "Pay Floor",
+      "tier": "hard",
+      "label": "$600K/year excludes $750K/month",
+      "expected_positive": false,
+      "outcome": "tn",
+      "passed": true,
+      "latency_ms": 0.002
+    },
+    {
+      "id": "hard_pay_08",
+      "category": "Pay Floor",
+      "tier": "hard",
+      "label": "$600K excludes null-salary posting",
+      "expected_positive": false,
+      "outcome": "tn",
+      "passed": true,
+      "latency_ms": 0.002
+    },
+    {
+      "id": "hard_sal_01",
+      "category": "Salary Parsing",
+      "tier": "hard",
+      "label": "Affirm typo: $20,400 - $264,000 normalized to $204,000",
+      "expected_positive": true,
+      "outcome": "tp",
+      "passed": true,
+      "latency_ms": 0.277
+    },
+    {
+      "id": "hard_sal_02",
+      "category": "Salary Parsing",
+      "tier": "hard",
+      "label": "Oscar Health typo: $240,00 - $250,000 normalized to $240,000",
+      "expected_positive": true,
+      "outcome": "tp",
+      "passed": true,
+      "latency_ms": 0.183
+    },
+    {
+      "id": "hard_sal_03",
+      "category": "Salary Parsing",
+      "tier": "hard",
+      "label": "Non-typo $20,000 - $200,000 NOT collapsed to $200,000",
+      "expected_positive": false,
+      "outcome": "tn",
+      "passed": true,
+      "latency_ms": 0.252
+    },
+    {
+      "id": "hard_sal_04",
+      "category": "Salary Parsing",
+      "tier": "hard",
+      "label": "Affirm equity range excluded: New hire equity $24,000 - $36,000",
+      "expected_positive": false,
+      "outcome": "tn",
+      "passed": true,
+      "latency_ms": 0.458
+    },
+    {
+      "id": "hard_sal_05",
+      "category": "Salary Parsing",
+      "tier": "hard",
+      "label": "RSU annual refresh range excluded",
+      "expected_positive": false,
+      "outcome": "tn",
+      "passed": true,
+      "latency_ms": 0.19
+    },
+    {
+      "id": "hard_sal_06",
+      "category": "Salary Parsing",
+      "tier": "hard",
+      "label": "Bonus mentioned before explicit base salary range preserved",
+      "expected_positive": true,
+      "outcome": "tp",
+      "passed": true,
+      "latency_ms": 0.405
+    },
+    {
+      "id": "hard_sal_07",
+      "category": "Salary Parsing",
+      "tier": "hard",
+      "label": "Dedupes structured + posting_text identical range (Polymarket)",
+      "expected_positive": true,
+      "outcome": "tp",
+      "passed": true,
+      "latency_ms": 0.198
+    },
+    {
+      "id": "hard_sal_08",
+      "category": "Salary Parsing",
+      "tier": "hard",
+      "label": "Dedupes USD vs None duplicate range (Flexport)",
+      "expected_positive": true,
+      "outcome": "tp",
+      "passed": true,
+      "latency_ms": 0.237
+    },
+    {
+      "id": "hard_sal_09",
+      "category": "Salary Parsing",
+      "tier": "hard",
+      "label": "Drops interval=None duplicate when exact pair has interval",
+      "expected_positive": true,
+      "outcome": "tp",
+      "passed": true,
+      "latency_ms": 0.443
+    },
+    {
+      "id": "hard_sal_10",
+      "category": "Salary Parsing",
+      "tier": "hard",
+      "label": "Jerry.ai structured $19-$21/yr with hourly text -> hour",
+      "expected_positive": true,
+      "outcome": "tp",
+      "passed": true,
+      "latency_ms": 0.341
+    },
+    {
+      "id": "hard_sal_11",
+      "category": "Salary Parsing",
+      "tier": "hard",
+      "label": "Replit structured $230-$350/yr scaled to $230K-$350K",
+      "expected_positive": true,
+      "outcome": "tp",
+      "passed": true,
+      "latency_ms": 0.125
+    },
+    {
+      "id": "hard_sal_12",
+      "category": "Salary Parsing",
+      "tier": "hard",
+      "label": "No-salary Amazon job stays empty (never fabricated)",
+      "expected_positive": false,
+      "outcome": "tn",
+      "passed": true,
+      "latency_ms": 0.124
     }
   ]
 }

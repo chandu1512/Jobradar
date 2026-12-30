@@ -70,6 +70,17 @@ SPLIT = re.compile(r"\s*(?:\||•|;|/| or | and |\n)\s*")
 CODE_RE = re.compile(r"(?:^|[,\s(-])([A-Z]{2})(?=$|[\s,)])")
 
 
+# Only codes that commonly collide with ISO country codes (CA, DE, IN, ID, PR).
+AMBIGUOUS_US_CODES = {"CA", "DE", "IN", "ID", "PR"}
+US_TRAILING_CODE_RE = re.compile(r",\s*([A-Z]{2})\s*$")
+FOREIGN_COUNTRY_RE = re.compile(
+    r"\b(?:canada|ontario|quebec|alberta|british columbia|uk|united kingdom|"
+    r"england|scotland|ireland|france|germany|india|indonesia|mexico|brazil|australia)\b",
+    re.I,
+)
+FOREIGN_PROV_RE = re.compile(r",\s*(?:ON|BC|QC|AB|MB|NS|NB)\b")
+
+
 def _states(part):
     p = part.lower()
     found = {code for name, code in NAME_TO_CODE.items() if re.search(rf"\b{name}\b", p)}
@@ -80,9 +91,19 @@ def _states(part):
     for city, code in CITIES.items():
         if not found and re.search(rf"\b{re.escape(city)}\b", p):
             found.add(code)
-    # Bare codes ("Toronto, ON, CA") are weak evidence; a foreign word in the same part wins.
+    # Bare codes ("Toronto, ON, CA") are weak evidence; a foreign word in the same part wins,
+    # EXCEPT when a non-ambiguous trailing US state code is present (e.g. "Paris, TX", "Vancouver, WA", "Dublin, OH").
     codes = {c for c in CODE_RE.findall(part) if c in STATES}
     if codes and not found and FOREIGN.search(part):
+        trailing = US_TRAILING_CODE_RE.search(part)
+        if (
+            trailing
+            and trailing.group(1) in STATES
+            and trailing.group(1) not in AMBIGUOUS_US_CODES
+            and not FOREIGN_COUNTRY_RE.search(part)
+            and not FOREIGN_PROV_RE.search(part)
+        ):
+            return {trailing.group(1)}
         return set()
     return found | codes
 

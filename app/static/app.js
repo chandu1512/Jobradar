@@ -5,6 +5,7 @@ const form = $("#f"),
   more = $("#more");
 
 let lastCursor = null;
+let currentTotal = null;
 let loadRequest = 0;
 let categoryLabels = {};
 let jobsById = new Map();
@@ -72,7 +73,7 @@ async function ensureWorkspace() {
   }
 }
 
-async function getJson(url, options = {}) {
+async function getJsonWithMeta(url, options = {}) {
   for (let attempt = 0; attempt < 3; attempt++) {
     try {
       const response = await fetch(url, {
@@ -87,12 +88,18 @@ async function getJson(url, options = {}) {
         }
         throw new Error(`Request failed: ${response.status}`);
       }
-      return await response.json();
+      const totalHeader = response.headers.get("X-Total-Count");
+      const total = totalHeader !== null ? Number(totalHeader) : null;
+      return { data: await response.json(), total: Number.isFinite(total) ? total : null };
     } catch (error) {
       if (attempt === 2 || !(error instanceof TypeError || error.name === "TimeoutError")) throw error;
       await new Promise((r) => setTimeout(r, 400 * (attempt + 1)));
     }
   }
+}
+
+async function getJson(url, options = {}) {
+  return (await getJsonWithMeta(url, options)).data;
 }
 
 function params() {
@@ -255,6 +262,7 @@ function row(j, fresh) {
       <div class="company-row">
         <span class="company-name">${esc(company)}</span>
         <span class="ats-badge">${esc(j.ats || "ats")}</span>
+        ${j.signals?.department ? `<span class="ats-badge" title="Department">${esc(j.signals.department)}</span>` : ""}
         ${isFreshPost ? '<span class="tag new">New posting</span>' : ""}
         ${isOlderPost ? '<span class="tag warn">Posted &gt;30d ago</span>' : ""}
         ${isStalePost ? '<span class="tag bad">Stale &gt;1y</span>' : ""}
@@ -458,7 +466,14 @@ function renderDrawer(j) {
 
 function resultCount() {
   const n = list.children.length;
-  $("#result-count").textContent = `${n.toLocaleString()} ${n === 1 ? "opportunity" : "opportunities"} loaded`;
+  const total = currentTotal !== null ? currentTotal : n;
+  const matchLabel = `${total.toLocaleString()} ${total === 1 ? "match" : "matches"}`;
+  if ($("#header-filtered-count")) $("#header-filtered-count").textContent = matchLabel;
+  if (total > n) {
+    $("#result-count").textContent = `Showing ${n.toLocaleString()} of ${total.toLocaleString()} matching jobs`;
+  } else {
+    $("#result-count").textContent = `${total.toLocaleString()} matching ${total === 1 ? "job" : "jobs"}`;
+  }
 }
 
 async function load(reset) {
@@ -482,9 +497,10 @@ async function load(reset) {
   $("#error").hidden = true;
   if (reset) $("#result-count").textContent = "Finding opportunities…";
   try {
-    const jobs = await getJson(`/jobs?${p}`);
+    const { data: jobs, total } = await getJsonWithMeta(`/jobs?${p}`);
     if (request !== loadRequest) return;
     if (!Array.isArray(jobs)) throw new Error("Invalid jobs response");
+    if (total !== null) currentTotal = total;
     if (reset) {
       lastCursor = null;
       list.replaceChildren();
@@ -496,7 +512,7 @@ async function load(reset) {
       const tail = jobs[jobs.length - 1];
       lastCursor = { id: tail.id, first_seen: tail.first_seen };
     }
-    more.hidden = jobs.length < 50;
+    more.hidden = currentTotal !== null ? list.children.length >= currentTotal : jobs.length < 50;
     $("#empty").hidden = list.children.length > 0;
     resultCount();
   } catch {
@@ -504,6 +520,7 @@ async function load(reset) {
     $("#error").textContent = "We couldn't load opportunities. Please check your connection and try refreshing.";
     $("#error").hidden = false;
     $("#result-count").textContent = "Search unavailable";
+    if ($("#header-filtered-count")) $("#header-filtered-count").textContent = "— matches";
   } finally {
     if (request === loadRequest) {
       list.setAttribute("aria-busy", "false");
@@ -542,16 +559,33 @@ async function updateCoverage(company, request) {
   }
 }
 
+function formatEvalHeadline(m) {
+  if (!m) return "—";
+  if (m.macro_f1 != null) return `${(m.macro_f1 * 100).toFixed(1)}%`;
+  if (m.accuracy != null) return `${(m.accuracy * 100).toFixed(1)}%`;
+  return "—";
+}
+
 async function loadStats() {
   const s = await getJson("/stats");
   statsCache = s;
-  $("#stat-jobs").textContent = Number(s.active_us_jobs || 0).toLocaleString();
+  const usN = Number(s.active_us_jobs || 0);
+  const intlN = Number(s.active_intl_jobs || 0);
+  const unkN = Number(s.active_unknown_location_jobs || 0);
+  const totN = Number(s.active_jobs || 0);
+  $("#stat-jobs").textContent = usN.toLocaleString();
   $("#stat-companies").textContent = Number(s.companies || 0).toLocaleString();
   $("#stat-salary").textContent = s.salary_disclosed_pct != null ? `${s.salary_disclosed_pct}%` : "—";
   if ($("#stat-posted-24h")) $("#stat-posted-24h").textContent = Number(s.posted_last_24h_us ?? 0).toLocaleString();
   if ($("#stat-posted-7d")) $("#stat-posted-7d").textContent = Number(s.posted_last_7d_us ?? 0).toLocaleString();
-  if (s.eval_metrics?.accuracy != null) {
-    $("#stat-eval").textContent = `${Math.round(s.eval_metrics.accuracy * 100)}%`;
+  if ($("#stat-posted-30d")) $("#stat-posted-30d").textContent = Number(s.posted_last_30d_us ?? 0).toLocaleString();
+  if ($("#counts-breakdown")) {
+    $("#counts-breakdown").textContent =
+      `Active index: ${usN.toLocaleString()} US · ${intlN.toLocaleString()} intl · ` +
+      `${unkN.toLocaleString()} unlocated · ${totN.toLocaleString()} total`;
+  }
+  if (s.eval_metrics) {
+    $("#stat-eval").textContent = formatEvalHeadline(s.eval_metrics);
   }
   const updated = s.last_updated_at ? `Last synced ${ago(s.last_updated_at)}` : "";
   const modeLabel = s.mode === "sqlite" ? "Standalone SQLite mode" : "Live Postgres + Redis pipeline";
@@ -562,8 +596,8 @@ async function loadStats() {
 async function loadEvals() {
   try {
     evalsCache = await getJson("/evals");
-    if (evalsCache?.metrics?.accuracy != null) {
-      $("#stat-eval").textContent = `${Math.round(evalsCache.metrics.accuracy * 100)}%`;
+    if (evalsCache?.metrics) {
+      $("#stat-eval").textContent = formatEvalHeadline(evalsCache.metrics);
     }
     if (activeTab === "evals") renderEvalsTab();
   } catch {
@@ -591,11 +625,17 @@ function renderBarChart(container, rows, labelKey, valueKey, suffix = "", green 
 async function renderCoverageTab() {
   if (!statsCache) await loadStats();
   const s = statsCache || {};
+  const usN = Number(s.active_us_jobs || 0);
+  const intlN = Number(s.active_intl_jobs || 0);
+  const unkN = Number(s.active_unknown_location_jobs || 0);
+  const totN = Number(s.active_jobs || 0);
   const kpis = [
-    ["Active US jobs", Number(s.active_us_jobs || 0).toLocaleString()],
-    ["US posted (24h / 7d)", `${Number(s.posted_last_24h_us || 0).toLocaleString()} / ${Number(s.posted_last_7d_us || 0).toLocaleString()}`],
-    ["Stale (>90d posted)", Number(s.stale_over_90d_us || 0).toLocaleString()],
-    ["Total active (incl. intl)", Number(s.active_jobs || 0).toLocaleString()],
+    ["Active US jobs", usN.toLocaleString()],
+    ["Active international", intlN.toLocaleString()],
+    ["Unlocated active", unkN.toLocaleString()],
+    ["Total active (sum)", totN.toLocaleString()],
+    ["US posted (24h / 7d / 30d)", `${Number(s.posted_last_24h_us || 0).toLocaleString()} / ${Number(s.posted_last_7d_us || 0).toLocaleString()} / ${Number(s.posted_last_30d_us || 0).toLocaleString()}`],
+    ["Stale (>90d) / No date (US)", `${Number(s.stale_over_90d_us || 0).toLocaleString()} / ${Number(s.posted_null_us || 0).toLocaleString()}`],
     ["Salary disclosed (US)", `${Number(s.salary_disclosed_count || 0).toLocaleString()} (${s.salary_disclosed_pct ?? 0}%)`],
     ["Crawl errors", Number(s.error_companies || 0).toLocaleString()],
   ];
@@ -605,7 +645,7 @@ async function renderCoverageTab() {
 
   renderBarChart($("#ats-chart"), s.ats_breakdown || [], "ats", "us_jobs", " jobs");
   try {
-    const stateRows = statesCache || (await getJson("/states?hours=168&us=true"));
+    const stateRows = statesCache || (await getJson("/states?hours=168&us=true&date_field=posted"));
     statesCache = stateRows;
     renderBarChart($("#states-chart"), stateRows.slice(0, 12), "state", "n", "", true);
   } catch {
@@ -624,19 +664,40 @@ async function renderEvalsTab() {
     return;
   }
   const m = evalsCache.metrics;
+  const pct = (v) => (v == null ? "—" : `${(v * 100).toFixed(1)}%`);
   const kpis = [
-    ["Overall accuracy", `${(m.accuracy * 100).toFixed(1)}%`],
-    ["Cases passed", `${m.passed} / ${evalsCache.total_cases}`],
-    ["Median latency (p50)", `${m.latency_p50_ms} ms`],
-    ["Tail latency (p95)", `${m.latency_p95_ms} ms`],
+    ["Macro Precision", pct(m.macro_precision)],
+    ["Macro Recall", pct(m.macro_recall)],
+    ["Macro F1", pct(m.macro_f1)],
+    ["Hard / Total cases", `${m.hard_cases ?? 0} / ${evalsCache.total_cases}`],
+    ["Passed / Failed", `${m.passed} / ${m.failed ?? (evalsCache.total_cases - m.passed)}`],
+    ["Latency (p50 / p95)", `${m.latency_p50_ms} / ${m.latency_p95_ms} ms`],
   ];
   $("#evals-kpis").innerHTML = kpis
     .map(([label, val]) => `<div class="metric"><strong>${esc(val)}</strong><span>${esc(label)}</span></div>`)
     .join("");
 
+  if ($("#evals-metrics-tbody")) {
+    $("#evals-metrics-tbody").innerHTML = evalsCache.by_category
+      .map(
+        (c) => `<tr>
+          <td><strong>${esc(c.category)}</strong></td>
+          <td>${esc(c.total)}</td>
+          <td>${esc(c.tp ?? 0)}</td>
+          <td>${esc(c.fp ?? 0)}</td>
+          <td>${esc(c.tn ?? 0)}</td>
+          <td>${esc(c.fn ?? 0)}</td>
+          <td>${esc(pct(c.precision))}</td>
+          <td>${esc(pct(c.recall))}</td>
+          <td><strong>${esc(pct(c.f1))}</strong></td>
+        </tr>`,
+      )
+      .join("");
+  }
+
   const catChartRows = evalsCache.by_category.map((c) => ({
     label: c.category,
-    pct: Math.round(c.accuracy * 100),
+    pct: Math.round((c.f1 ?? c.accuracy ?? 0) * 100),
   }));
   renderBarChart($("#evals-chart"), catChartRows, "label", "pct", "%", true);
 
@@ -652,6 +713,7 @@ async function renderEvalsTab() {
         (c) => `<tr>
           <td><code>${esc(c.id)}</code></td>
           <td>${esc(c.category)}</td>
+          <td><span class="tag ${c.tier === "hard" ? "warn" : ""}">${esc(c.tier || "core")}</span></td>
           <td>${esc(c.label)}</td>
           <td><span class="tag ${c.passed ? "good" : "bad"}">${c.passed ? "PASS" : "FAIL"}</span></td>
           <td>${esc(c.latency_ms)} ms</td>
@@ -690,9 +752,10 @@ async function categories() {
 }
 
 async function loadStates() {
-  const hours = form.elements.hours.value || "168";
-  const rows = await getJson(`/states?hours=${Math.max(168, Number(hours))}&us=true`);
-  if (Math.max(168, Number(hours)) === 168) {
+  const hours = Math.max(168, Number(form.elements.hours.value || "168"));
+  const dateField = form.elements.date_field.value || "posted";
+  const rows = await getJson(`/states?hours=${hours}&us=true&date_field=${encodeURIComponent(dateField)}`);
+  if (hours === 168 && dateField === "posted") {
     statesCache = [...rows].sort((a, b) => Number(b.n) - Number(a.n) || a.state.localeCompare(b.state));
   }
   const sel = form.elements.state;
@@ -803,6 +866,16 @@ $$("[data-category]").forEach((button) => {
     load(true);
   };
 });
+
+$("#fresh-preset").onclick = () => {
+  form.elements.date_field.value = "posted";
+  form.elements.hours.value = "720";
+  form.elements.sort.value = "newest_posted";
+  loadStates().catch(() => {});
+  load(true);
+};
+form.elements.date_field.addEventListener("change", () => loadStates().catch(() => {}));
+form.elements.hours.addEventListener("change", () => loadStates().catch(() => {}));
 
 $("#copy-search-url").onclick = async () => {
   syncUrl();

@@ -10,8 +10,8 @@
     />
     <title>JobRadar · Fresh US Jobs &amp; Direct Career Links</title>
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23b34b27'/%3E%3Ccircle cx='16' cy='16' r='10' fill='none' stroke='%23fff' stroke-opacity='.55' stroke-width='1.5'/%3E%3Ccircle cx='16' cy='16' r='5.5' fill='none' stroke='%23fff' stroke-opacity='.7' stroke-width='1.5'/%3E%3Ccircle cx='16' cy='16' r='2.5' fill='%23fff'/%3E%3C/svg%3E" />
-    <link rel="stylesheet" href="/static/styles.css?v=10" />
-    <script src="/static/app.js?v=10" defer></script>
+    <link rel="stylesheet" href="/static/styles.css?v=13" />
+    <script src="/static/app.js?v=12" defer></script>
   </head>
   <body>
     <a class="skip-link" href="#results">Skip to jobs</a>
@@ -27,6 +27,7 @@
           <button type="button" class="nav-tab" data-tab="evals" aria-selected="false">Quality &amp; Evals</button>
         </nav>
         <div class="header-right">
+          <span class="header-count" id="header-filtered-count" role="status" title="Matches your current filters">— matches</span>
           <button type="button" class="refresh-btn" id="refresh-btn" title="Refresh job boards">↻ Refresh</button>
           <span class="connection" role="status">
             <span class="dot" id="dot"></span>
@@ -48,12 +49,13 @@
               Amazon, and Workday—with salary, visa, and requirement evidence.
             </p>
             <p class="hero-freshness" id="last-updated-note"></p>
+            <p class="hero-breakdown" id="counts-breakdown"></p>
           </div>
           <div class="metrics" aria-label="JobRadar live metrics">
             <div class="metric">
               <span class="metric-icon" aria-hidden="true">↗</span>
               <strong id="stat-jobs">—</strong>
-              <span>US jobs indexed</span>
+              <span>Active US jobs</span>
             </div>
             <div class="metric">
               <span class="metric-icon" aria-hidden="true">▦</span>
@@ -68,7 +70,7 @@
             <div class="metric">
               <span class="metric-icon" aria-hidden="true">✓</span>
               <strong id="stat-eval">—</strong>
-              <span>Eval accuracy</span>
+              <span>Eval macro F1</span>
             </div>
           </div>
         </section>
@@ -133,7 +135,7 @@
                       <select id="hours" name="hours">
                         <option value="24">Last 24 hours</option>
                         <option value="168" selected>Last 7 days</option>
-                        <option value="720">Last 30 days</option>
+                        <option value="720">Fresh (posted ≤ 30 days)</option>
                         <option value="2160">Last 90 days</option>
                         <option value="8760">Last 12 months</option>
                       </select>
@@ -179,7 +181,7 @@
                         </select>
                       </div>
                       <label class="check-row" style="margin-top:4px"><input type="checkbox" name="keep_unknown_pay" id="keep_unknown_pay" /> <span>Include unstated pay</span></label>
-                      <small>Off by default so pay floors only show verified disclosed salaries.</small>
+                      <small>Off by default so pay floors remove below-floor and unstated-pay roles.</small>
                     </div>
                   </div>
 
@@ -240,6 +242,7 @@
                 <h2 id="results-title">Explore opportunities</h2>
               </div>
               <div class="results-actions">
+                <button type="button" class="btn-outline" id="fresh-preset" title="Show only roles posted in the last 30 days">Fresh (≤30d)</button>
                 <button type="button" class="btn-outline" id="copy-search-url">Copy link</button>
                 <button type="button" class="btn-outline" id="export-csv">Export CSV</button>
               </div>
@@ -259,7 +262,7 @@
 
             <div class="results-meta">
               <span id="result-count" role="status">Finding opportunities…</span>
-              <span class="us-label">US posted: <strong id="stat-posted-24h">—</strong> (24h) · <strong id="stat-posted-7d">—</strong> (7d)</span>
+              <span class="us-label">US posted: <strong id="stat-posted-24h">—</strong> (24h) · <strong id="stat-posted-7d">—</strong> (7d) · <strong id="stat-posted-30d">—</strong> (30d)</span>
             </div>
 
             <p class="coverage-notice" id="coverage" role="status" hidden></p>
@@ -268,7 +271,7 @@
             <div id="empty" class="empty-state" hidden>
               <span class="empty-icon" aria-hidden="true">⌕</span>
               <h3>No matching roles right now</h3>
-              <p>Try widening the discovery window to 7 or 30 days, removing a filter, or checking company coverage.</p>
+              <p>Try widening the time window to 30 or 90 days, removing a filter, or checking company coverage.</p>
               <button class="button" id="empty-reset" type="button">Clear filters</button>
             </div>
 
@@ -277,8 +280,9 @@
               Load more opportunities <span aria-hidden="true">↓</span>
             </button>
             <p class="results-note">
-              Times show when JobRadar discovered a role, not necessarily original publication.
-              Evidence highlights are extracted from postings and are not immigration or eligibility guarantees.
+              Cards separate Employer Posted date from JobRadar Discovered date. Fresh views exclude postings
+              older than 30 days or missing an employer posted date. Evidence highlights are extracted from postings
+              and are not immigration or eligibility guarantees.
             </p>
           </section>
         </div>
@@ -289,16 +293,16 @@
         <div class="page-head">
           <span class="eyebrow">Live pipeline health</span>
           <h2 id="coverage-title">Coverage &amp; Statistics</h2>
-          <p>Real-time breakdown of indexed employers, ATS platforms, US states, and evidence coverage.</p>
+          <p>Single-source-of-truth breakdown of US, international, and unlocated active jobs across all indexed ATS feeds.</p>
         </div>
         <div class="kpi-grid" id="coverage-kpis"></div>
         <div class="analytics-grid">
           <div class="card">
-            <h3>Jobs by ATS Provider</h3>
+            <h3>Active US Jobs by ATS Provider</h3>
             <div id="ats-chart" class="bar-chart"></div>
           </div>
           <div class="card">
-            <h3>Top US Hiring States (Last 7 Days)</h3>
+            <h3>Top US Hiring States (Posted, Last 7 Days)</h3>
             <div id="states-chart" class="bar-chart"></div>
           </div>
         </div>
@@ -315,8 +319,8 @@
           <h3>Freshness &amp; Methodology</h3>
           <p id="latency-note">Loading detection metrics…</p>
           <p class="muted-note">
-            Source polling runs continuously in Docker Compose or single-container deployments, and on an hourly
-            schedule in serverless snapshot mode. Unknown locations or missing descriptions are never silently invented.
+            Source polling runs continuously in Docker Compose or single-container deployments, and on a scheduled
+            workflow in serverless snapshot mode. Unknown locations or missing descriptions are never silently invented.
           </p>
         </div>
       </section>
@@ -324,13 +328,24 @@
       <!-- QUALITY & EVALS TAB -->
       <section id="tab-evals" class="tab-panel" hidden aria-labelledby="evals-title">
         <div class="page-head">
-          <span class="eyebrow">Automated regression benchmark</span>
+          <span class="eyebrow">Adversarial regression benchmark</span>
           <h2 id="evals-title">Quality &amp; Evals</h2>
-          <p>Every parser change is checked against labeled test cases covering salary, visa/OPT, entry-level, requirements, location, and categories.</p>
+          <p>Reports precision, recall, and F1 across labeled standard and hard adversarial cases (marketing AI traps, wrong locations, stale dates, pay floors, and salary anomalies).</p>
         </div>
         <div class="kpi-grid" id="evals-kpis"></div>
         <div class="card">
-          <h3>Accuracy by Category</h3>
+          <h3>Precision / Recall / F1 by Category</h3>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr><th>Category</th><th>Cases</th><th>TP</th><th>FP</th><th>TN</th><th>FN</th><th>Precision</th><th>Recall</th><th>F1</th></tr>
+              </thead>
+              <tbody id="evals-metrics-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="card">
+          <h3>F1 Score by Category</h3>
           <div id="evals-chart" class="bar-chart"></div>
         </div>
         <div class="card">
@@ -343,7 +358,7 @@
           <div class="table-wrap">
             <table class="data-table">
               <thead>
-                <tr><th>ID</th><th>Category</th><th>Test Case</th><th>Status</th><th>Latency</th></tr>
+                <tr><th>ID</th><th>Category</th><th>Tier</th><th>Test Case</th><th>Status</th><th>Latency</th></tr>
               </thead>
               <tbody id="evals-tbody"></tbody>
             </table>

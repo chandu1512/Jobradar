@@ -1,4 +1,4 @@
-"""Explainable title rules for role families, shared by SQL filtering and API labels.
+"""Explainable title + department rules for role families, shared by SQL and Python.
 
 Roles can belong to multiple families. These describe work, not the employer's industry.
 Keep expressions compatible with both Python and PostgreSQL regular expressions.
@@ -51,8 +51,8 @@ CATEGORIES = {
                r'construction|field service|driver'),
 }
 
-# Negative guards prevent non-ML titles (e.g., AI Marketing Manager, Frontend Engineer - AI,
-# Technical Program Manager - AI, Legal Counsel AI) from polluting technical role feeds.
+# Negative guards on BOTH title and department prevent Marketing, Frontend, TPM, Sales,
+# Legal, Recruiting, Design, etc. from ever landing in AI/ML even when "AI" is in the title.
 CATEGORY_EXCLUDES = {
     'ai_ml': (
         r'(^|[^a-z])(marketing|marketer|sales|account executive|account manager|'
@@ -61,31 +61,51 @@ CATEGORY_EXCLUDES = {
         r'copywriter|content|brand|social media|events?|community|customer success|'
         r'customer support|solutions? architect|solutions? engineer|forward deployed|'
         r'product manag(?:er|ement)|program manag(?:er|ement)|project manag(?:er|ement)|'
-        r'technical program|technical product|'
-        r'tpm|product designer|ux|ui|graphic designer|motion|video|creative|'
-        r'front[ -]?end|frontend|web developer|ios|android|mobile engineer|'
-        r'instructor|educator|annotator|rater|executive assistant|workplace|'
-        r'facilities|accounting|controller|treasury|auditor|sales operations|'
-        r'finance|enablement|digital imaging)([^a-z]|$)'
+        r'technical program|technical product|tpm|product designer|ux|ui|'
+        r'graphic designer|motion|video|creative|front[ -]?end|frontend|web developer|'
+        r'ios|android|mobile engineer|instructor|educator|annotator|rater|'
+        r'executive assistant|workplace|facilities|accounting|controller|treasury|'
+        r'auditor|sales operations|finance|enablement|digital imaging|gtm|go[- ]to[- ]market|'
+        r'revenue|demand gen|growth marketing)([^a-z]|$)'
+    ),
+}
+
+DEPT_EXCLUDES = {
+    'ai_ml': (
+        r'(^|[^a-z])(marketing|sales|gtm|go[- ]to[- ]market|revenue|partnerships?|'
+        r'recruiting|talent|human resources|people|legal|policy|communications?|'
+        r'brand|customer success|customer support|support|finance|accounting|'
+        r'design|ux|product management|program management|operations|workplace|'
+        r'facilities|frontend|front[- ]?end|education|corporate training|enablement)([^a-z]|$)'
     ),
 }
 
 PATTERNS = {key: rf'(^|[^a-z])({pattern})([^a-z]|$)' for key, (_, pattern) in CATEGORIES.items()}
 COMPILED = {key: re.compile(pattern, re.I) for key, pattern in PATTERNS.items()}
 COMPILED_EXCLUDES = {key: re.compile(pattern, re.I) for key, pattern in CATEGORY_EXCLUDES.items()}
+COMPILED_DEPT_EXCLUDES = {key: re.compile(pattern, re.I) for key, pattern in DEPT_EXCLUDES.items()}
 
 
-def matches_category(title, category):
+def matches_category(title, category, department=''):
     text = title or ''
     if not COMPILED[category].search(text):
         return False
     exclude = COMPILED_EXCLUDES.get(category)
-    return not (exclude and exclude.search(text))
+    if exclude and exclude.search(text):
+        return False
+    dept_exclude = COMPILED_DEPT_EXCLUDES.get(category)
+    if department and dept_exclude and dept_exclude.search(department):
+        return False
+    return True
 
 
-def classify(title):
-    return [key for key in COMPILED if matches_category(title, key)]
+def classify(title, department=''):
+    return [key for key in COMPILED if matches_category(title, key, department)]
 
 
 def annotate(rows):
-    return [{**row, 'categories': classify(row['title'])} for row in rows]
+    out = []
+    for row in rows:
+        dept = row.get('department') or (row.get('signals') or {}).get('department') or ''
+        out.append({**row, 'categories': classify(row['title'], dept)})
+    return out

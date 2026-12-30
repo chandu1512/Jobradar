@@ -125,19 +125,19 @@ coalesce((SELECT jsonb_agg(jsonb_build_object('fiscal_year', h.fiscal_year, 'fil
 
 VALID_SORTS = {
     "newest_discovered": "j.first_seen DESC, j.id DESC",
-    "newest_posted": "coalesce(j.posted_at, j.first_seen) DESC, j.id DESC",
+    "newest_posted": "j.posted_at DESC NULLS LAST, j.id DESC",
     "highest_pay": (
         "(SELECT max((s->>'max')::numeric) "
         "FROM jsonb_array_elements(coalesce(j.signals->'salary'->'ranges','[]'::jsonb)) s "
         "WHERE lower(s->>'interval') IN ('year','annual','annually','annum','1 year','yearly','yr','yrs') "
-        "AND coalesce(upper(s->>'currency'),'USD')='USD' AND jsonb_typeof(s->'max')='number') DESC NULLS LAST, "
-        "j.first_seen DESC, j.id DESC"
+        "AND upper(s->>'currency')='USD' AND jsonb_typeof(s->'max')='number') DESC NULLS LAST, "
+        "j.posted_at DESC NULLS LAST, j.id DESC"
     ),
 }
 
 
 def _filters(q, location, state, us, remote, level, hours, category="", company="", date_field="discovered"):
-    from app.categories import CATEGORY_EXCLUDES
+    from app.categories import CATEGORY_EXCLUDES, DEPT_EXCLUDES
     if date_field == "posted":
         where = ["j.is_active", "j.posted_at IS NOT NULL", "j.posted_at > now() - %(hours)s::int * interval '1 hour'"]
     else:
@@ -173,6 +173,9 @@ def _filters(q, location, state, us, remote, level, hours, category="", company=
         if category in CATEGORY_EXCLUDES:
             where.append("j.title !~* %(category_exclude)s")
             args["category_exclude"] = CATEGORY_EXCLUDES[category]
+        if category in DEPT_EXCLUDES:
+            where.append("coalesce(j.signals->>'department','') !~* %(dept_exclude)s")
+            args["dept_exclude"] = DEPT_EXCLUDES[category]
     return " AND ".join(where), args
 
 
@@ -185,26 +188,20 @@ def _load_evals():
     return None
 
 
-@app.get("/jobs")
-def list_jobs(q: str = "", location: str = "", state: str = "", us: bool = True, remote: bool = False,
-              level: str = "", hours: int = Query(24, le=24 * 365), date_field: str = "discovered",
-              limit: int = Query(50, le=200),
-              before_id: int | None = None, before_seen: datetime | None = None,
-              category: str = "", company: str = "",
-              sponsorship: str = "", opt_mentioned: bool = False, salary_disclosed: bool = False,
-              requirement: str = "", applied: str = "all",
-              min_comp: float | None = Query(None, ge=0, allow_inf_nan=False), comp_interval: str = "year",
-              comp_currency: str = Query("USD", min_length=3, max_length=3), keep_unknown_pay: bool = False,
-              sponsor_history_only: bool = False, reactivated_only: bool = False,
-              available_from: date | None = None,
-              sort: str = "newest_discovered",
-              authorization: str | None = Header(None)):
+def _query_jobs(*, q="", location="", state="", us=True, remote=False,
+                level="", hours=24, date_field="discovered", limit=50,
+                before_id=None, before_seen=None, category="", company="",
+                sponsorship="", opt_mentioned=False, salary_disclosed=False,
+                requirement="", applied="all", min_comp=None, comp_interval="year",
+                comp_currency="USD", keep_unknown_pay=False,
+                sponsor_history_only=False, reactivated_only=False,
+                available_from=None, sort="newest_discovered", authorization=None):
     if sort not in VALID_SORTS:
         raise HTTPException(422, "sort must be newest_discovered, newest_posted, or highest_pay")
     if date_field not in {"discovered", "posted"}:
         raise HTTPException(422, "date_field must be discovered or posted")
     if sqlite_store.use_sqlite():
-        return sqlite_store.list_jobs(
+        return sqlite_store.list_jobs_with_total(
             q=q, location=location, state=state, us=us, remote=remote, level=level,
             hours=hours, date_field=date_field, limit=limit, before_id=before_id, before_seen=before_seen,
             category=category, company=company, sponsorship=sponsorship,
@@ -219,50 +216,52 @@ def list_jobs(q: str = "", location: str = "", state: str = "", us: bool = True,
     if applied not in {"all", "exclude", "only"}:
         raise HTTPException(422, "applied must be all, exclude or only")
     # Requirement filters surface evidence, never assert personal eligibility.
-    where, args = _filters(q, location, state, us, remote, level, hours, category, company, date_field=date_field)
+    base_where, args = _filters(q, location, state, us, remote, level, hours, category, company, date_field=date_field)
     args["workspace_id"] = workspace_id
     if applied != "all":
-        where += " AND " + (APPLIED_SQL if applied == "only" else f"NOT ({APPLIED_SQL})")
+        base_where += " AND " + (APPLIED_SQL if applied == "only" else f"NOT ({APPLIED_SQL})")
     if min_comp is not None:
         clause, pay_args = pay_filter(min_comp, comp_interval, comp_currency, keep_unknown_pay)
-        where += " AND " + clause
+        base_where += " AND " + clause
         args.update(pay_args)
     if sponsor_history_only:
-        where += " AND EXISTS (SELECT 1 FROM sponsor_history h WHERE h.company_id=c.id AND h.filings_count>0)"
+        base_where += " AND EXISTS (SELECT 1 FROM sponsor_history h WHERE h.company_id=c.id AND h.filings_count>0)"
     if available_from:
-        where += """ AND (jsonb_array_length(coalesce(j.signals->'start_dates','[]'::jsonb))=0 OR EXISTS (
+        base_where += """ AND (jsonb_array_length(coalesce(j.signals->'start_dates','[]'::jsonb))=0 OR EXISTS (
             SELECT 1 FROM jsonb_array_elements(j.signals->'start_dates') d
             WHERE (d->>'date')::date >= %(available_from)s::date
               OR (d->>'precision'='month' AND date_trunc('month',(d->>'date')::date)
                   >= date_trunc('month',%(available_from)s::date))))"""
         args["available_from"] = available_from
     if reactivated_only:
-        where += " AND j.reactivation_count>0"
+        base_where += " AND j.reactivation_count>0"
     if requirement:
         if requirement not in {"experience", "doctoral_degree", "work_authorization",
                                "enrollment", "graduation_window"}:
             raise HTTPException(status_code=422, detail="Unknown requirement type")
-        where += " AND j.signals->'requirements'->'findings' @> %(requirement)s::jsonb"
+        base_where += " AND j.signals->'requirements'->'findings' @> %(requirement)s::jsonb"
         args["requirement"] = json.dumps([{"type": requirement}])
     if sponsorship:
         if sponsorship not in {"offered", "not_offered", "unknown", "conflicting", "exclude_denied"}:
             raise HTTPException(status_code=422, detail="Unknown sponsorship status")
         if sponsorship == "exclude_denied":
-            where += " AND coalesce(j.signals->'sponsorship'->>'status', 'unknown') <> 'not_offered'"
+            base_where += " AND coalesce(j.signals->'sponsorship'->>'status', 'unknown') <> 'not_offered'"
         else:
-            where += " AND coalesce(j.signals->'sponsorship'->>'status', 'unknown') = %(sponsorship)s"
+            base_where += " AND coalesce(j.signals->'sponsorship'->>'status', 'unknown') = %(sponsorship)s"
             args["sponsorship"] = sponsorship
     if opt_mentioned:
-        where += " AND j.signals->'opt'->>'mentioned' = 'true'"
+        base_where += " AND j.signals->'opt'->>'mentioned' = 'true'"
     if salary_disclosed:
-        where += " AND jsonb_array_length(coalesce(j.signals->'salary'->'ranges', '[]'::jsonb)) > 0"
+        base_where += " AND jsonb_array_length(coalesce(j.signals->'salary'->'ranges', '[]'::jsonb)) > 0"
+    page_where = base_where
+    page_args = dict(args)
     if sort == "newest_discovered" and before_seen is not None and before_id is not None:
-        where += " AND (j.first_seen, j.id) < (%(before_seen)s, %(before_id)s)"
-        args["before_seen"] = before_seen
-        args["before_id"] = before_id
+        page_where += " AND (j.first_seen, j.id) < (%(before_seen)s, %(before_id)s)"
+        page_args["before_seen"] = before_seen
+        page_args["before_id"] = before_id
     elif before_id:
-        where += " AND j.id < %(before_id)s"
-        args["before_id"] = before_id
+        page_where += " AND j.id < %(before_id)s"
+        page_args["before_id"] = before_id
     columns = JOB_COLS
     if workspace_id:
         columns = columns.replace("NULL::boolean AS applied", f"{APPLIED_SQL} AS applied").replace(
@@ -270,10 +269,44 @@ def list_jobs(q: str = "", location: str = "", state: str = "", us: bool = True,
             "NULL::boolean AS previously_applied_similar", f"{SIMILAR_SQL} AS previously_applied_similar")
     sql = f"""
     SELECT {columns} FROM jobs j JOIN companies c ON c.id = j.company_id
-    WHERE {where} ORDER BY {VALID_SORTS[sort]} LIMIT %(limit)s
+    WHERE {page_where} ORDER BY {VALID_SORTS[sort]} LIMIT %(limit)s
     """
+    count_sql = f"SELECT count(*) AS n FROM jobs j JOIN companies c ON c.id = j.company_id WHERE {base_where}"
     with connect() as conn:
-        return annotate(conn.execute(sql, {**args, "limit": limit}).fetchall())
+        total = conn.execute(count_sql, args).fetchone()["n"]
+        rows = annotate(conn.execute(sql, {**page_args, "limit": limit}).fetchall())
+    return rows, total
+
+
+@app.get("/jobs")
+def list_jobs(response: Response,
+              q: str = "", location: str = "", state: str = "", us: bool = True, remote: bool = False,
+              level: str = "", hours: int = Query(24, le=24 * 365), date_field: str = "discovered",
+              limit: int = Query(50, le=200),
+              before_id: int | None = None, before_seen: datetime | None = None,
+              category: str = "", company: str = "",
+              sponsorship: str = "", opt_mentioned: bool = False, salary_disclosed: bool = False,
+              requirement: str = "", applied: str = "all",
+              min_comp: float | None = Query(None, ge=0, allow_inf_nan=False), comp_interval: str = "year",
+              comp_currency: str = Query("USD", min_length=3, max_length=3), keep_unknown_pay: bool = False,
+              sponsor_history_only: bool = False, reactivated_only: bool = False,
+              available_from: date | None = None,
+              sort: str = "newest_discovered",
+              authorization: str | None = Header(None)):
+    rows, total = _query_jobs(
+        q=q, location=location, state=state, us=us, remote=remote, level=level,
+        hours=hours, date_field=date_field, limit=limit, before_id=before_id, before_seen=before_seen,
+        category=category, company=company, sponsorship=sponsorship,
+        opt_mentioned=opt_mentioned, salary_disclosed=salary_disclosed,
+        requirement=requirement, applied=applied, min_comp=min_comp,
+        comp_interval=comp_interval, comp_currency=comp_currency,
+        keep_unknown_pay=keep_unknown_pay, sponsor_history_only=sponsor_history_only,
+        reactivated_only=reactivated_only, available_from=available_from,
+        sort=sort, authorization=authorization,
+    )
+    response.headers["X-Total-Count"] = str(total)
+    response.headers["Access-Control-Expose-Headers"] = "X-Total-Count"
+    return rows
 
 
 @app.get("/jobs/export")
@@ -287,7 +320,7 @@ def export_jobs(q: str = "", location: str = "", state: str = "", us: bool = Tru
                 sponsor_history_only: bool = False, reactivated_only: bool = False,
                 available_from: date | None = None, sort: str = "newest_discovered",
                 authorization: str | None = Header(None)):
-    rows = list_jobs(
+    rows, _ = _query_jobs(
         q=q, location=location, state=state, us=us, remote=remote, level=level, hours=hours,
         date_field=date_field, limit=200, category=category, company=company, sponsorship=sponsorship,
         opt_mentioned=opt_mentioned, salary_disclosed=salary_disclosed, requirement=requirement,
@@ -495,13 +528,20 @@ def categories():
 
 
 @app.get("/states")
-def states(hours: int = Query(24 * 7, le=24 * 90), us: bool = True):
+def states(hours: int = Query(24 * 7, le=24 * 365), us: bool = True, date_field: str = "discovered"):
+    if date_field not in {"discovered", "posted"}:
+        raise HTTPException(422, "date_field must be discovered or posted")
     if sqlite_store.use_sqlite():
-        return sqlite_store.states(hours=hours, us=us)
+        return sqlite_store.states(hours=hours, us=us, date_field=date_field)
     us_clause = "AND j.is_us" if us else ""
+    date_clause = (
+        "j.posted_at IS NOT NULL AND j.posted_at > now() - %s::int * interval '1 hour'"
+        if date_field == "posted"
+        else "j.first_seen > now() - %s::int * interval '1 hour'"
+    )
     sql = f"""
     SELECT s AS state, count(*) AS n FROM jobs j, unnest(j.states) s
-    WHERE j.is_active {us_clause} AND j.first_seen > now() - %s::int * interval '1 hour'
+    WHERE j.is_active {us_clause} AND {date_clause}
     GROUP BY 1 ORDER BY 2 DESC
     """
     with connect() as conn:
@@ -567,16 +607,19 @@ def stats():
       (SELECT count(*) FROM companies WHERE active AND last_status='error') AS error_companies,
       (SELECT count(*) FROM jobs WHERE is_active) AS active_jobs,
       (SELECT count(*) FROM jobs WHERE is_active AND is_us) AS active_us_jobs,
+      (SELECT count(*) FROM jobs WHERE is_active AND is_us = false) AS active_intl_jobs,
+      (SELECT count(*) FROM jobs WHERE is_active AND is_us IS NULL) AS active_unknown_location_jobs,
       (SELECT count(*) FROM jobs WHERE discovered_live AND is_us
          AND first_seen > now() - interval '24 hours') AS new_last_24h,
       (SELECT count(*) FROM jobs WHERE discovered_live AND is_us
          AND first_seen > now() - interval '24 hours') AS discovered_last_24h_us,
       (SELECT count(*) FROM jobs WHERE is_active AND is_us
-         AND posted_at > now() - interval '24 hours') AS posted_last_24h_us,
+         AND posted_at IS NOT NULL AND posted_at > now() - interval '24 hours') AS posted_last_24h_us,
       (SELECT count(*) FROM jobs WHERE is_active AND is_us
-         AND posted_at > now() - interval '7 days') AS posted_last_7d_us,
+         AND posted_at IS NOT NULL AND posted_at > now() - interval '7 days') AS posted_last_7d_us,
       (SELECT count(*) FROM jobs WHERE is_active AND is_us
-         AND posted_at > now() - interval '30 days') AS posted_last_30d_us,
+         AND posted_at IS NOT NULL AND posted_at > now() - interval '30 days') AS posted_last_30d_us,
+      (SELECT count(*) FROM jobs WHERE is_active AND is_us AND posted_at IS NULL) AS posted_null_us,
       (SELECT count(*) FROM jobs WHERE is_active AND is_us
          AND posted_at IS NOT NULL AND posted_at <= now() - interval '90 days') AS stale_over_90d_us,
       (SELECT count(*) FROM jobs WHERE is_active AND is_us

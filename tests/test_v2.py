@@ -190,7 +190,86 @@ class SqliteApiIntegrationTests(unittest.IsolatedAsyncioTestCase):
             # Sort validation
             self.assertEqual((await client.get('/jobs?sort=bogus')).status_code, 422)
 
-            # Evals endpoint
+            # Evals endpoint exposes Precision/Recall/F1 and >=50 hard cases
             ev = await client.get('/evals')
             self.assertEqual(ev.status_code, 200)
-            self.assertEqual(ev.json()['metrics']['accuracy'], 1.0)
+            ev_json = ev.json()
+            self.assertGreaterEqual(ev_json['metrics']['hard_cases'], 50)
+            self.assertIn('macro_precision', ev_json['metrics'])
+            self.assertIn('macro_recall', ev_json['metrics'])
+            self.assertIn('macro_f1', ev_json['metrics'])
+
+            # Single-source-of-truth counts & X-Total-Count
+            self.assertEqual(
+                st['active_us_jobs'] + st['active_intl_jobs'] + st['active_unknown_location_jobs'],
+                st['active_jobs'],
+            )
+            resp_paged = await client.get('/jobs?hours=24&limit=1')
+            self.assertEqual(resp_paged.status_code, 200)
+            self.assertEqual(len(resp_paged.json()), 1)
+            self.assertEqual(resp_paged.headers['X-Total-Count'], '2')
+
+            # Pay floor removes lower and unstated-pay jobs by default
+            resp_floor = await client.get('/jobs?hours=24&min_comp=600000')
+            self.assertEqual(resp_floor.status_code, 200)
+            self.assertEqual(resp_floor.json(), [])
+            self.assertEqual(resp_floor.headers['X-Total-Count'], '0')
+
+
+class TrustworthinessRegressionTests(unittest.TestCase):
+    def test_department_ai_ml_guardrails(self):
+        from app.categories import annotate, classify
+        self.assertNotIn('ai_ml', classify('Software Engineer, AI', 'Growth Marketing'))
+        self.assertNotIn('ai_ml', classify('AI Engineer', 'Customer Success'))
+        self.assertNotIn('ai_ml', classify('ML Systems Engineer', 'Go-To-Market'))
+        self.assertIn('ai_ml', classify('LLM Post-Training Engineer', 'Training Systems'))
+        row = annotate([{'title': 'AI Engineer', 'signals': {'department': 'Revenue Operations'}}])[0]
+        self.assertNotIn('ai_ml', row['categories'])
+
+    def test_salary_dedupe_typo_equity_and_structured_fixes(self):
+        # Missing-zero typo
+        res = enrich({'content': 'Base pay range: $20,400 - $264,000 per year USD.'}, 'https://x')
+        self.assertEqual(res['salary']['ranges'][0]['min'], 204000.0)
+        self.assertEqual(res['salary']['ranges'][0].get('note'), 'employer_typo_normalized')
+
+        # Equity excluded, base salary after bonus preserved
+        eq = enrich({'content': 'New hire equity: $24,000 - $36,000 USD per year.'}, 'https://x')
+        self.assertEqual(eq['salary']['ranges'], [])
+        base = enrich(
+            {'content': 'Eligible for annual bonus, base salary range: $150,000 - $180,000 USD per year.'},
+            'https://x',
+        )
+        self.assertEqual(base['salary']['ranges'][0]['interval'], 'year')
+
+        # Dedupe structured vs posting_text
+        dup = enrich({
+            'compensation': {'summaryComponents': [
+                {'compensationType': 'Salary', 'minValue': 400000, 'maxValue': 500000,
+                 'currencyCode': 'USD', 'interval': '1 YEAR'}]},
+            'content': 'Base salary range: $400,000 - $500,000 per year.',
+        }, 'https://x')
+        self.assertEqual(len(dup['salary']['ranges']), 1)
+
+        # Structured anomalies: hourly & $K
+        hr = enrich({
+            'compensation': {'summaryComponents': [
+                {'compensationType': 'Salary', 'minValue': 19, 'maxValue': 21,
+                 'currencyCode': 'USD', 'interval': '1 YEAR'}]},
+            'content': 'Hourly wage of $19.00 - $21.00 per hour.',
+        }, 'https://x')
+        self.assertEqual(hr['salary']['ranges'][0]['interval'], 'hour')
+        ks = enrich({
+            'compensation': {'summaryComponents': [
+                {'compensationType': 'Salary', 'minValue': 230, 'maxValue': 350,
+                 'currencyCode': 'USD', 'interval': '1 YEAR'}]},
+            'content': 'Security architect compensation.',
+        }, 'https://x')
+        self.assertEqual((ks['salary']['ranges'][0]['min'], ks['salary']['ranges'][0]['max']), (230000, 350000))
+
+    def test_us_lookalike_city_disambiguation(self):
+        from app.location import parse
+        self.assertEqual(parse('Paris, TX'), {'is_us': True, 'states': ['TX'], 'remote': False})
+        self.assertEqual(parse('Vancouver, WA'), {'is_us': True, 'states': ['WA'], 'remote': False})
+        self.assertEqual(parse('Dublin, OH'), {'is_us': True, 'states': ['OH'], 'remote': False})
+        self.assertEqual(parse('Cambridge, UK')['is_us'], False)
+        self.assertEqual(parse('Toronto, ON, CA')['is_us'], False)

@@ -69,6 +69,12 @@ button:focus-visible, a:focus-visible, summary:focus-visible, input:focus-visibl
 .nav-tab.active { background: var(--surface); color: var(--text); box-shadow: 0 1px 4px #182c3d12; }
 
 .header-right { display: flex; align-items: center; gap: 10px; }
+.header-count {
+  display: inline-flex; align-items: center; padding: 5px 11px;
+  background: var(--soft); color: var(--accent); border: 1px solid #ecc9b8;
+  border-radius: 99px; font-size: 11px; font-weight: 700; white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
 .refresh-btn {
   border: 1px solid var(--line); background: var(--surface); color: var(--text);
   border-radius: 99px; padding: 6px 12px; font-size: 11px; font-weight: 600;
@@ -89,6 +95,7 @@ button:focus-visible, a:focus-visible, summary:focus-visible, input:focus-visibl
 .hero h1 span { color: var(--accent); }
 .hero p { color: var(--muted); margin: 0; line-height: 1.7; font-size: 14px; max-width: 520px; }
 .hero-freshness { margin-top: 10px !important; font-size: 12px !important; color: var(--text) !important; font-weight: 500; }
+.hero-breakdown { margin-top: 4px !important; font-size: 11.5px !important; color: var(--muted) !important; font-variant-numeric: tabular-nums; }
 
 .metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
 .metric {
@@ -268,7 +275,11 @@ select {
 .page-head { padding: 34px 0 22px; max-width: 720px; }
 .page-head h2 { font-size: 30px; letter-spacing: -1px; margin: 8px 0 10px; }
 .page-head p { color: var(--muted); margin: 0; font-size: 14px; }
-.kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-bottom: 18px; }
+.kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-bottom: 18px; }
+#coverage-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+#evals-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.kpi-grid .metric strong { font-size: clamp(18px, 1.6vw, 22px); white-space: nowrap; }
+@media (max-width: 960px) { #coverage-kpis, #evals-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .analytics-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-bottom: 18px; }
 .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 20px; box-shadow: var(--shadow); margin-bottom: 18px; }
 .card h3 { margin: 0 0 14px; font-size: 15px; }

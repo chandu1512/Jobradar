@@ -574,57 +574,22 @@ def _hydrate_row(
     }
 
 
-def list_jobs(
+def _build_list_jobs_where(
     *,
-    q: str = '',
-    location: str = '',
-    state: str = '',
-    us: bool = True,
-    remote: bool = False,
-    level: str = '',
-    hours: int = 24,
-    date_field: str = 'discovered',
-    limit: int = 50,
-    before_id: int | None = None,
-    before_seen: datetime | None = None,
-    category: str = '',
-    company: str = '',
-    sponsorship: str = '',
-    opt_mentioned: bool = False,
-    salary_disclosed: bool = False,
-    requirement: str = '',
-    applied: str = 'all',
-    min_comp: float | None = None,
-    comp_interval: str = 'year',
-    comp_currency: str = 'USD',
-    keep_unknown_pay: bool = False,
-    sponsor_history_only: bool = False,
-    reactivated_only: bool = False,
-    available_from: date | None = None,
-    sort: str = 'newest_discovered',
-    authorization: str | None = None,
-    db_path: Path | str | None = None,
-) -> list[dict[str, Any]]:
-    from fastapi import HTTPException
-
-    from app.categories import matches_category
-
-    valid_reqs = {'experience', 'doctoral_degree', 'work_authorization', 'enrollment', 'graduation_window'}
-    if applied not in {'all', 'exclude', 'only'}:
-        raise HTTPException(422, 'applied must be all, exclude or only')
-    if category and category not in CATEGORY_PATTERNS:
-        raise HTTPException(422, 'Unknown job category')
-    if sponsorship and sponsorship not in {'offered', 'not_offered', 'unknown', 'conflicting', 'exclude_denied'}:
-        raise HTTPException(422, 'Unknown sponsorship status')
-    if requirement and requirement not in valid_reqs:
-        raise HTTPException(422, 'Unknown requirement type')
-    if comp_interval not in PAY_UNITS:
-        raise HTTPException(422, 'comp_interval must be year or hour')
-    if sort not in {'newest_discovered', 'newest_posted', 'highest_pay'}:
-        raise HTTPException(422, 'sort must be newest_discovered, newest_posted, or highest_pay')
-    if date_field not in {'discovered', 'posted'}:
-        raise HTTPException(422, 'date_field must be discovered or posted')
-
+    q: str,
+    location: str,
+    us: bool,
+    remote: bool,
+    level: str,
+    hours: int,
+    date_field: str,
+    company: str,
+    sponsorship: str,
+    opt_mentioned: bool,
+    salary_disclosed: bool,
+    sponsor_history_only: bool,
+    reactivated_only: bool,
+) -> tuple[list[str], list[Any]]:
     cutoff = _iso(_utcnow() - timedelta(hours=hours))
     if date_field == 'posted':
         where = ['j.is_active = 1', 'j.posted_at IS NOT NULL', 'j.posted_at > ?']
@@ -662,29 +627,147 @@ def list_jobs(
         where.append("j.entry_status = 'entry_evidence'")
     if sponsor_history_only:
         where.append('EXISTS (SELECT 1 FROM sponsor_history h WHERE h.company_id = c.id AND h.filings_count > 0)')
+    return where, params
 
+
+def _row_passes_python_filters(
+    row: sqlite3.Row,
+    *,
+    state_filter: set[str],
+    category: str,
+    level: str,
+    lvl_re,
+    applied: str,
+    app_by_url: dict[str, int],
+    min_comp: float | None,
+    comp_interval: str,
+    comp_currency: str,
+    keep_unknown_pay: bool,
+    available_from: date | None,
+    requirement: str,
+) -> bool:
+    from app.categories import matches_category
+
+    if state_filter:
+        row_states = set(json.loads(row['states'] or '[]'))
+        if not (row_states & state_filter):
+            return False
+    title = row['title'] or ''
+    if level == 'entry_body' and SENIOR_RE.search(title):
+        return False
+    if lvl_re and (not lvl_re.search(title) or SENIOR_RE.search(title)):
+        return False
+
+    canon = row['canonical_url'] or row['url'].split('#', 1)[0].rstrip('/')
+    is_applied = (row['url'] in app_by_url) or (canon in app_by_url)
+    if applied == 'only' and not is_applied:
+        return False
+    if applied == 'exclude' and is_applied:
+        return False
+
+    signals = json.loads(row['signals'] or '{}')
+    if category and not matches_category(title, category, signals.get('department') or ''):
+        return False
+    if min_comp is not None and not _pay_matches(
+        signals, min_comp, comp_interval, comp_currency, keep_unknown_pay
+    ):
+        return False
+    if available_from is not None and not _available_from_matches(signals, available_from):
+        return False
+    if requirement:
+        findings = (signals.get('requirements') or {}).get('findings') or []
+        if not any(f.get('type') == requirement for f in findings):
+            return False
+    return True
+
+
+def list_jobs_with_total(
+    *,
+    q: str = '',
+    location: str = '',
+    state: str = '',
+    us: bool = True,
+    remote: bool = False,
+    level: str = '',
+    hours: int = 24,
+    date_field: str = 'discovered',
+    limit: int = 50,
+    before_id: int | None = None,
+    before_seen: datetime | None = None,
+    category: str = '',
+    company: str = '',
+    sponsorship: str = '',
+    opt_mentioned: bool = False,
+    salary_disclosed: bool = False,
+    requirement: str = '',
+    applied: str = 'all',
+    min_comp: float | None = None,
+    comp_interval: str = 'year',
+    comp_currency: str = 'USD',
+    keep_unknown_pay: bool = False,
+    sponsor_history_only: bool = False,
+    reactivated_only: bool = False,
+    available_from: date | None = None,
+    sort: str = 'newest_discovered',
+    authorization: str | None = None,
+    db_path: Path | str | None = None,
+) -> tuple[list[dict[str, Any]], int]:
+    from fastapi import HTTPException
+
+    valid_reqs = {'experience', 'doctoral_degree', 'work_authorization', 'enrollment', 'graduation_window'}
+    if applied not in {'all', 'exclude', 'only'}:
+        raise HTTPException(422, 'applied must be all, exclude or only')
+    if category and category not in CATEGORY_PATTERNS:
+        raise HTTPException(422, 'Unknown job category')
+    if sponsorship and sponsorship not in {'offered', 'not_offered', 'unknown', 'conflicting', 'exclude_denied'}:
+        raise HTTPException(422, 'Unknown sponsorship status')
+    if requirement and requirement not in valid_reqs:
+        raise HTTPException(422, 'Unknown requirement type')
+    if comp_interval not in PAY_UNITS:
+        raise HTTPException(422, 'comp_interval must be year or hour')
+    if sort not in {'newest_discovered', 'newest_posted', 'highest_pay'}:
+        raise HTTPException(422, 'sort must be newest_discovered, newest_posted, or highest_pay')
+    if date_field not in {'discovered', 'posted'}:
+        raise HTTPException(422, 'date_field must be discovered or posted')
+
+    base_where, base_params = _build_list_jobs_where(
+        q=q, location=location, us=us, remote=remote, level=level, hours=hours,
+        date_field=date_field, company=company, sponsorship=sponsorship,
+        opt_mentioned=opt_mentioned, salary_disclosed=salary_disclosed,
+        sponsor_history_only=sponsor_history_only, reactivated_only=reactivated_only,
+    )
     order_map = {
         'newest_discovered': 'j.first_seen DESC, j.id DESC',
-        'newest_posted': 'coalesce(j.posted_at, j.first_seen) DESC, j.id DESC',
+        'newest_posted': '(j.posted_at IS NULL) ASC, j.posted_at DESC, j.id DESC',
         'highest_pay': (
             'coalesce(j.max_annual_usd, -1) DESC, coalesce(j.max_hourly_usd, -1) DESC, '
-            'coalesce(j.posted_at, j.first_seen) DESC, j.id DESC'
+            '(j.posted_at IS NULL) ASC, j.posted_at DESC, j.id DESC'
         ),
     }
+
+    page_where = list(base_where)
+    page_params = list(base_params)
+    has_cursor = before_id is not None or (sort == 'newest_discovered' and before_seen is not None)
     if sort == 'newest_discovered':
         if before_seen is not None and before_id is not None:
-            where.append('(j.first_seen < ? OR (j.first_seen = ? AND j.id < ?))')
+            page_where.append('(j.first_seen < ? OR (j.first_seen = ? AND j.id < ?))')
             iso_seen = _iso(before_seen)
-            params.extend([iso_seen, iso_seen, before_id])
+            page_params.extend([iso_seen, iso_seen, before_id])
         elif before_id is not None:
-            where.append('j.id < ?')
-            params.append(before_id)
+            page_where.append('j.id < ?')
+            page_params.append(before_id)
     elif before_id is not None:
-        where.append('j.id < ?')
-        params.append(before_id)
+        page_where.append('j.id < ?')
+        page_params.append(before_id)
 
     state_filter = {s.strip().upper() for s in state.split(',') if s.strip()} if state else set()
     lvl_re = LEVEL_PATTERNS.get(level) if level in LEVEL_PATTERNS else None
+    filter_kwargs = {
+        'state_filter': state_filter, 'category': category, 'level': level, 'lvl_re': lvl_re,
+        'applied': applied, 'min_comp': min_comp, 'comp_interval': comp_interval,
+        'comp_currency': comp_currency, 'keep_unknown_pay': keep_unknown_pay,
+        'available_from': available_from, 'requirement': requirement,
+    }
 
     with connect(db_path) as conn:
         wid = _workspace_id_from_auth(conn, authorization, required=applied != 'all')
@@ -698,49 +781,41 @@ def list_jobs(
                 app_by_url[a['url']] = a['id']
                 app_by_url[a['canonical_url']] = a['id']
                 app_by_key.add((a['company_key'], a['title_key']))
+        filter_kwargs['app_by_url'] = app_by_url
 
         sql = f"""
             SELECT j.*, c.name AS company, c.ats
             FROM jobs j JOIN companies c ON c.id = j.company_id
-            WHERE {' AND '.join(where)}
+            WHERE {' AND '.join(page_where)}
             ORDER BY {order_map[sort]}
         """
         results = []
-        for row in conn.execute(sql, params).fetchall():
-            if state_filter:
-                row_states = set(json.loads(row['states'] or '[]'))
-                if not (row_states & state_filter):
-                    continue
-            if category and not matches_category(row['title'] or '', category):
+        matched = 0
+        for row in conn.execute(sql, page_params).fetchall():
+            if not _row_passes_python_filters(row, **filter_kwargs):
                 continue
-            if level == 'entry_body' and SENIOR_RE.search(row['title'] or ''):
-                continue
-            if lvl_re and (not lvl_re.search(row['title'] or '') or SENIOR_RE.search(row['title'] or '')):
-                continue
+            matched += 1
+            if len(results) < limit:
+                results.append(_hydrate_row(conn, row, app_by_url, app_by_key))
 
-            canon = row['canonical_url'] or row['url'].split('#', 1)[0].rstrip('/')
-            is_applied = (row['url'] in app_by_url) or (canon in app_by_url)
-            if applied == 'only' and not is_applied:
-                continue
-            if applied == 'exclude' and is_applied:
-                continue
+        if has_cursor:
+            total = 0
+            count_sql = f"""
+                SELECT j.title, j.states, j.url, j.canonical_url, j.signals
+                FROM jobs j JOIN companies c ON c.id = j.company_id
+                WHERE {' AND '.join(base_where)}
+            """
+            for row in conn.execute(count_sql, base_params).fetchall():
+                if _row_passes_python_filters(row, **filter_kwargs):
+                    total += 1
+        else:
+            total = matched
+        return annotate(results), total
 
-            signals = json.loads(row['signals'] or '{}')
-            if min_comp is not None and not _pay_matches(
-                signals, min_comp, comp_interval, comp_currency, keep_unknown_pay
-            ):
-                continue
-            if available_from is not None and not _available_from_matches(signals, available_from):
-                continue
-            if requirement:
-                findings = (signals.get('requirements') or {}).get('findings') or []
-                if not any(f.get('type') == requirement for f in findings):
-                    continue
 
-            results.append(_hydrate_row(conn, row, app_by_url, app_by_key))
-            if len(results) >= limit:
-                break
-        return annotate(results)
+def list_jobs(**kwargs) -> list[dict[str, Any]]:
+    rows, _ = list_jobs_with_total(**kwargs)
+    return rows
 
 
 def get_job(job_id: int, authorization: str | None = None, db_path: Path | str | None = None) -> dict[str, Any]:
@@ -789,9 +864,15 @@ def coverage(company: str, db_path: Path | str | None = None) -> dict[str, Any]:
         return {'covered': bool(out), 'companies': out}
 
 
-def states(hours: int = 24 * 7, us: bool = True, db_path: Path | str | None = None) -> list[dict[str, Any]]:
+def states(
+    hours: int = 24 * 7,
+    us: bool = True,
+    date_field: str = 'discovered',
+    db_path: Path | str | None = None,
+) -> list[dict[str, Any]]:
     cutoff = _iso(_utcnow() - timedelta(hours=hours))
-    where = 'j.is_active = 1 AND j.first_seen > ?' + (' AND j.is_us = 1' if us else '')
+    date_col = 'j.posted_at IS NOT NULL AND j.posted_at > ?' if date_field == 'posted' else 'j.first_seen > ?'
+    where = f'j.is_active = 1 AND {date_col}' + (' AND j.is_us = 1' if us else '')
     counts: dict[str, int] = {}
     with connect(db_path) as conn:
         for row in conn.execute(f"SELECT j.states FROM jobs j WHERE {where}", (cutoff,)).fetchall():
@@ -820,6 +901,12 @@ def stats(db_path: Path | str | None = None) -> dict[str, Any]:
         active_us_jobs = conn.execute(
             "SELECT count(*) AS n FROM jobs WHERE is_active = 1 AND is_us = 1"
         ).fetchone()['n']
+        active_intl_jobs = conn.execute(
+            "SELECT count(*) AS n FROM jobs WHERE is_active = 1 AND is_us = 0"
+        ).fetchone()['n']
+        active_unknown_loc_jobs = conn.execute(
+            "SELECT count(*) AS n FROM jobs WHERE is_active = 1 AND is_us IS NULL"
+        ).fetchone()['n']
         new_last_24h = conn.execute(
             "SELECT count(*) AS n FROM jobs WHERE is_active = 1 AND is_us = 1 AND first_seen > ?", (cutoff_24h,)
         ).fetchone()['n']
@@ -827,13 +914,22 @@ def stats(db_path: Path | str | None = None) -> dict[str, Any]:
             "SELECT count(*) AS n FROM jobs WHERE discovered_live = 1 AND is_us = 1 AND first_seen > ?", (cutoff_24h,)
         ).fetchone()['n']
         posted_24h_us = conn.execute(
-            "SELECT count(*) AS n FROM jobs WHERE is_active = 1 AND is_us = 1 AND posted_at > ?", (cutoff_24h,)
+            "SELECT count(*) AS n FROM jobs WHERE is_active = 1 AND is_us = 1 "
+            "AND posted_at IS NOT NULL AND posted_at > ?",
+            (cutoff_24h,),
         ).fetchone()['n']
         posted_7d_us = conn.execute(
-            "SELECT count(*) AS n FROM jobs WHERE is_active = 1 AND is_us = 1 AND posted_at > ?", (cutoff_7d,)
+            "SELECT count(*) AS n FROM jobs WHERE is_active = 1 AND is_us = 1 "
+            "AND posted_at IS NOT NULL AND posted_at > ?",
+            (cutoff_7d,),
         ).fetchone()['n']
         posted_30d_us = conn.execute(
-            "SELECT count(*) AS n FROM jobs WHERE is_active = 1 AND is_us = 1 AND posted_at > ?", (cutoff_30d,)
+            "SELECT count(*) AS n FROM jobs WHERE is_active = 1 AND is_us = 1 "
+            "AND posted_at IS NOT NULL AND posted_at > ?",
+            (cutoff_30d,),
+        ).fetchone()['n']
+        posted_null_us = conn.execute(
+            "SELECT count(*) AS n FROM jobs WHERE is_active = 1 AND is_us = 1 AND posted_at IS NULL"
         ).fetchone()['n']
         stale_90d_us = conn.execute(
             "SELECT count(*) AS n FROM jobs WHERE is_active = 1 AND is_us = 1 "
@@ -888,11 +984,14 @@ def stats(db_path: Path | str | None = None) -> dict[str, Any]:
             'error_companies': error_companies,
             'active_jobs': active_jobs,
             'active_us_jobs': active_us_jobs,
+            'active_intl_jobs': active_intl_jobs,
+            'active_unknown_location_jobs': active_unknown_loc_jobs,
             'new_last_24h': live_new_24h or new_last_24h,
             'discovered_last_24h_us': live_new_24h or new_last_24h,
             'posted_last_24h_us': posted_24h_us,
             'posted_last_7d_us': posted_7d_us,
             'posted_last_30d_us': posted_30d_us,
+            'posted_null_us': posted_null_us,
             'stale_over_90d_us': stale_90d_us,
             'salary_disclosed_count': salary_disclosed,
             'salary_disclosed_pct': round(100 * salary_disclosed / active_us_jobs, 1) if active_us_jobs else 0.0,
